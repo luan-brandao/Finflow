@@ -69,7 +69,7 @@ class FinanceControllerIntegrationTest {
 
     private String generateTestToken(UUID userId) {
         SecretKey secretKey = Keys.hmacShaKeyFor(
-                Decoders.BASE64.decode("SUCyqUK/gHFUSeNnni37KZHllM1w6+43ibwhqcXlloU=")
+                Decoders.BASE64.decode("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
         );
         return Jwts.builder()
                 .subject(userId.toString())
