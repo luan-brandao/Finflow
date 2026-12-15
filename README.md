@@ -91,7 +91,7 @@ O servidor de descoberta de serviços (Service Discovery) que mantém a disponib
 * **RabbitMQ 3** (Message Broker AMQP de alto desempenho com suporte a Topic Exchange)
 
 ### Frontend (React App)
-* **React 18** com **TypeScript** e build orquestrado por **Vite**
+* **React 19** com **TypeScript** e build orquestrado por **Vite**
 * **Tailwind CSS** (Estilização responsiva utility-first de alta fidelidade)
 * **Lucide React** (Pacote de ícones minimalistas de interface)
 * **React Router DOM** (Navegação dinâmica de rotas públicas e internas seguras)
@@ -137,14 +137,21 @@ git clone <url-do-repositorio>
 cd Finflow
 ```
 
-### Passo 2: Subir a Infraestrutura e Serviços (Docker Compose)
+### Passo 2: Configurar as Variáveis de Ambiente
+Copie o arquivo de exemplo e preencha com os seus valores locais:
+```bash
+cp .env.example .env
+```
+Edite o `.env` definindo uma chave JWT (gere com `openssl rand -base64 32`) e as senhas locais do PostgreSQL e do RabbitMQ. O arquivo `.env` contém segredos e nunca deve ser commitado.
+
+### Passo 3: Subir a Infraestrutura e Serviços (Docker Compose)
 Toda a infraestrutura de servidores, bancos de dados, broker de mensagens e os microsserviços do backend são compilados e executados por meio do Docker Compose unificado. No diretório raiz do projeto, execute:
 ```bash
 docker compose up --build -d
 ```
 *Esse comando fará o download das imagens do PostgreSQL e RabbitMQ, compilará individualmente os microsserviços em múltiplos estágios e subirá todos os contêineres em segundo plano (`-d`).*
 
-### Passo 3: Executar a Interface do Usuário (Frontend)
+### Passo 4: Executar a Interface do Usuário (Frontend)
 Com o backend em plena execução, inicie a interface de usuário. Em uma nova janela de terminal, execute:
 ```bash
 cd frontend
@@ -179,16 +186,6 @@ Para facilitar o mapeamento e testes, as portas oficiais utilizadas por cada com
 O ecossistema é suportado por uma cobertura abrangente de testes:
 * **Testes Unitários**: Escritos de forma focada para validar os comportamentos e regras de negócio de services (como cálculo de limites de cartões e geração de tokens) isolando chamadas de banco através do Mockito.
 * **Testes de Integração com Testcontainers**: Os microsserviços utilizam o JUnit 5 em conjunto com a biblioteca **Testcontainers** para instanciar contêineres Docker reais do **PostgreSQL** e do **RabbitMQ** de forma automatizada e limpa durante o ciclo de build dos testes. Isso garante que a integridade física de triggers, chaves primárias e concorrência de filas assíncronas seja testada contra bancos reais em tempo de compilação sem onerar o ambiente de desenvolvimento.
-
----
-
-## 🎨 Decisão sobre Configurações e Dados Fictícios de Desenvolvimento
-
-Como um projeto voltado à avaliação rápida de portfólio de engenharia de software e facilidade de demonstração, o repositório **contém chaves simétricas e credenciais padrão prontas para uso local** (como senhas do PostgreSQL e chaves JWT básicas inseridas nos arquivos de configuração do Compose e `.properties`).
-
-Esses dados **são estritamente fictícios e de demonstração local**. Eles servem exclusivamente para permitir o fluxo simplificado `"clonar -> subir Docker Compose -> usar"` de forma ágil, confortável e acessível para recrutadores e avaliadores técnicos, sem a complexidade de configurar segredos manualmente no primeiro clone.
-
-*⚠️ **Importante**: Em ambientes de produção reais, todas as chaves de assinatura JWT e credenciais de bancos de dados são fornecidas externamente através de mecanismos apropriados de injeção segura de segredos (como Vaults, AWS Secrets Manager ou variáveis de ambiente mascaradas de forma restrita).*
 
 ---
 
