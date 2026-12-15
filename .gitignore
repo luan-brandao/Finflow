@@ -1,0 +1,26 @@
+
+# IntelliJ IDEA
+.idea/
+*.iml
+
+# Maven
+**/target/
+
+# Gradle
+**/build/
+.gradle/
+
+# Node.js / Vite
+**/node_modules/
+**/dist/
+**/.vite/
+
+# VS Code
+.vscode/
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
