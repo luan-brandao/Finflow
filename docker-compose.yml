@@ -20,7 +20,8 @@ services:
       test: ["CMD-SHELL", "pg_isready -U postgres -d finflow_users"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 12
+      start_period: 10s
 
 
   postgres-finance:
@@ -44,7 +45,8 @@ services:
       test: ["CMD-SHELL", "pg_isready -U postgres -d finflow_finance"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 12
+      start_period: 10s
 
 
   rabbitmq:
@@ -61,7 +63,8 @@ services:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 20s
 
 
   eureka-server:
