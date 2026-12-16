@@ -1,6 +1,6 @@
 package com.finflow.userservice.exception;
 
-import com.finflow.userservice.tdo.ErrorResponse;
+import com.finflow.userservice.dto.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

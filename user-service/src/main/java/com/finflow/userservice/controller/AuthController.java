@@ -1,10 +1,10 @@
 package com.finflow.userservice.controller;
 
 import com.finflow.userservice.service.UserService;
-import com.finflow.userservice.tdo.LoginRequestDTO;
-import com.finflow.userservice.tdo.LoginResponseDTO;
-import com.finflow.userservice.tdo.UserRequestDTO;
-import com.finflow.userservice.tdo.UserResponseDTO;
+import com.finflow.userservice.dto.LoginRequestDTO;
+import com.finflow.userservice.dto.LoginResponseDTO;
+import com.finflow.userservice.dto.UserRequestDTO;
+import com.finflow.userservice.dto.UserResponseDTO;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;

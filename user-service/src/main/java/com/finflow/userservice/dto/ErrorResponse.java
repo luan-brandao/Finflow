@@ -1,4 +1,4 @@
-package com.finflow.userservice.tdo;
+package com.finflow.userservice.dto;
 
 import java.time.LocalDateTime;
 

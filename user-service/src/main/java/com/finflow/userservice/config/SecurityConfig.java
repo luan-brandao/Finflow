@@ -1,7 +1,7 @@
 package com.finflow.userservice.config;
 
 import com.finflow.userservice.security.JwtAuthenticationFilter;
-import com.finflow.userservice.tdo.ErrorResponse;
+import com.finflow.userservice.dto.ErrorResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
