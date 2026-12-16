@@ -17,6 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
+import com.finflow.financeservice.model.TransactionType;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 
 @Service
 @RequiredArgsConstructor
@@ -98,12 +101,12 @@ public class GoalService {
         List<Transaction> goalTxs = transactionRepository.findByGoalId(goal.getId());
         
         // 2. Set goalId to null so they revert back to standard available cash
-        java.math.BigDecimal sumTxs = java.math.BigDecimal.ZERO;
+        BigDecimal sumTxs = BigDecimal.ZERO;
         for (Transaction tx : goalTxs) {
             tx.setGoalId(null);
-            if (tx.getType() == com.finflow.financeservice.model.TransactionType.INCOME) {
+            if (tx.getType() == TransactionType.INCOME) {
                 sumTxs = sumTxs.add(tx.getAmount());
-            } else if (tx.getType() == com.finflow.financeservice.model.TransactionType.EXPENSE) {
+            } else if (tx.getType() == TransactionType.EXPENSE) {
                 sumTxs = sumTxs.subtract(tx.getAmount());
             }
             transactionRepository.save(tx);
@@ -111,19 +114,19 @@ public class GoalService {
 
         // 3. If there is a remaining positive current amount that wasn't represented by these transactions,
         // we create a general INCOME transaction to refund the exact difference to the user's available money.
-        java.math.BigDecimal diff = goal.getCurrentAmount().subtract(sumTxs);
-        if (diff.compareTo(java.math.BigDecimal.ZERO) > 0) {
+        BigDecimal diff = goal.getCurrentAmount().subtract(sumTxs);
+        if (diff.compareTo(BigDecimal.ZERO) > 0) {
             Transaction estorno = new Transaction();
             estorno.setUserId(userId);
             estorno.setDescription("Estorno de saldo - Meta: " + goal.getTitle());
             estorno.setAmount(diff);
-            estorno.setType(com.finflow.financeservice.model.TransactionType.INCOME);
+            estorno.setType(TransactionType.INCOME);
             
             // Find user category or standard category
             var categories = categoryRepository.findByUserIdIsNullOrUserId(userId);
             UUID catId = categories.isEmpty() ? UUID.randomUUID() : categories.get(0).getId();
             estorno.setCategoryId(catId);
-            estorno.setDate(java.time.LocalDate.now());
+            estorno.setDate(LocalDate.now());
             
             transactionRepository.save(estorno);
         }

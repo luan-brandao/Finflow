@@ -25,6 +25,14 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import com.finflow.financeservice.model.Category;
+import com.finflow.financeservice.model.MonthlyIncome;
+import java.math.RoundingMode;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -70,16 +78,16 @@ public class DashboardService {
         List<Transaction> transactions = transactionRepository.findByUserIdAndPeriod(userId, startDate, endDate);
 
         // Fetch all categories (default + custom) to map names
-        List<com.finflow.financeservice.model.Category> categories = categoryRepository.findByUserIdIsNullOrUserId(userId);
-        java.util.Map<UUID, String> categoryNameMap = categories.stream()
-                .collect(java.util.stream.Collectors.toMap(
-                        com.finflow.financeservice.model.Category::getId,
-                        com.finflow.financeservice.model.Category::getName,
+        List<Category> categories = categoryRepository.findByUserIdIsNullOrUserId(userId);
+        Map<UUID, String> categoryNameMap = categories.stream()
+                .collect(Collectors.toMap(
+                        Category::getId,
+                        Category::getName,
                         (a, b) -> a
                 ));
 
         // Filter transactions based on the selected dynamic filters
-        java.util.stream.Stream<Transaction> stream = transactions.stream();
+        Stream<Transaction> stream = transactions.stream();
         if (cardId != null) {
             stream = stream.filter(t -> cardId.equals(t.getCardId()));
         }
@@ -112,11 +120,11 @@ public class DashboardService {
         BigDecimal balance = totalIncome.subtract(totalExpense);
 
         // Group income by category
-        java.util.Map<UUID, BigDecimal> incomeByCatMap = filtered.stream()
+        Map<UUID, BigDecimal> incomeByCatMap = filtered.stream()
                 .filter(t -> t.getType() == TransactionType.INCOME)
-                .collect(java.util.stream.Collectors.groupingBy(
+                .collect(Collectors.groupingBy(
                         Transaction::getCategoryId,
-                        java.util.stream.Collectors.reducing(BigDecimal.ZERO, Transaction::getAmount, BigDecimal::add)
+                        Collectors.reducing(BigDecimal.ZERO, Transaction::getAmount, BigDecimal::add)
                 ));
         List<CategorySummaryDTO> incomeByCategory = incomeByCatMap.entrySet().stream()
                 .map(e -> new CategorySummaryDTO(
@@ -128,11 +136,11 @@ public class DashboardService {
                 .toList();
 
         // Group expense by category
-        java.util.Map<UUID, BigDecimal> expenseByCatMap = filtered.stream()
+        Map<UUID, BigDecimal> expenseByCatMap = filtered.stream()
                 .filter(t -> t.getType() == TransactionType.EXPENSE)
-                .collect(java.util.stream.Collectors.groupingBy(
+                .collect(Collectors.groupingBy(
                         Transaction::getCategoryId,
-                        java.util.stream.Collectors.reducing(BigDecimal.ZERO, Transaction::getAmount, BigDecimal::add)
+                        Collectors.reducing(BigDecimal.ZERO, Transaction::getAmount, BigDecimal::add)
                 ));
         List<CategorySummaryDTO> expenseByCategory = expenseByCatMap.entrySet().stream()
                 .map(e -> new CategorySummaryDTO(
@@ -145,20 +153,20 @@ public class DashboardService {
 
         // Group by year and month for monthly summary
         record YearMonthKey(int year, int month) {}
-        java.util.Map<YearMonthKey, BigDecimal> monthlyIncomeMap = filtered.stream()
+        Map<YearMonthKey, BigDecimal> monthlyIncomeMap = filtered.stream()
                 .filter(t -> t.getType() == TransactionType.INCOME)
-                .collect(java.util.stream.Collectors.groupingBy(
+                .collect(Collectors.groupingBy(
                         t -> new YearMonthKey(t.getDate().getYear(), t.getDate().getMonthValue()),
-                        java.util.stream.Collectors.reducing(BigDecimal.ZERO, Transaction::getAmount, BigDecimal::add)
+                        Collectors.reducing(BigDecimal.ZERO, Transaction::getAmount, BigDecimal::add)
                 ));
-        java.util.Map<YearMonthKey, BigDecimal> monthlyExpenseMap = filtered.stream()
+        Map<YearMonthKey, BigDecimal> monthlyExpenseMap = filtered.stream()
                 .filter(t -> t.getType() == TransactionType.EXPENSE)
-                .collect(java.util.stream.Collectors.groupingBy(
+                .collect(Collectors.groupingBy(
                         t -> new YearMonthKey(t.getDate().getYear(), t.getDate().getMonthValue()),
-                        java.util.stream.Collectors.reducing(BigDecimal.ZERO, Transaction::getAmount, BigDecimal::add)
+                        Collectors.reducing(BigDecimal.ZERO, Transaction::getAmount, BigDecimal::add)
                 ));
 
-        java.util.Set<YearMonthKey> allKeys = new java.util.HashSet<>();
+        Set<YearMonthKey> allKeys = new HashSet<>();
         allKeys.addAll(monthlyIncomeMap.keySet());
         allKeys.addAll(monthlyExpenseMap.keySet());
 
@@ -211,7 +219,7 @@ public class DashboardService {
 
         BigDecimal monthlyIncome = monthlyIncomeRepository
                 .findByUserIdAndYearAndMonth(userId, year, month)
-                .map(com.finflow.financeservice.model.MonthlyIncome::getAmount)
+                .map(MonthlyIncome::getAmount)
                 .orElse(BigDecimal.ZERO);
 
         BigDecimal availableValue = monthlyIncome.add(totalIncome).subtract(totalExpense);
@@ -220,7 +228,7 @@ public class DashboardService {
         if (monthlyIncome.compareTo(BigDecimal.ZERO) > 0) {
             committedPercentage = totalExpense
                     .multiply(BigDecimal.valueOf(100))
-                    .divide(monthlyIncome, 2, java.math.RoundingMode.HALF_UP);
+                    .divide(monthlyIncome, 2, RoundingMode.HALF_UP);
         }
 
         List<CardResponseDTO> cardsSummary = cardService.findAll();

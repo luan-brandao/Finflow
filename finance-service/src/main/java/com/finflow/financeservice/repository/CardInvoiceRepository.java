@@ -7,6 +7,9 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.math.BigDecimal;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 @Repository
 public interface CardInvoiceRepository extends JpaRepository<CardInvoice, UUID> {
@@ -15,6 +18,6 @@ public interface CardInvoiceRepository extends JpaRepository<CardInvoice, UUID> 
     List<CardInvoice> findByUserId(UUID userId);
     List<CardInvoice> findByUserIdAndStatus(UUID userId, String status);
 
-    @org.springframework.data.jpa.repository.Query("SELECT COALESCE(SUM(ci.amount), 0) FROM CardInvoice ci WHERE ci.cardId = :cardId AND ci.status = 'PAID'")
-    java.math.BigDecimal sumPaidInvoicesByCardId(@org.springframework.data.repository.query.Param("cardId") UUID cardId);
+    @Query("SELECT COALESCE(SUM(ci.amount), 0) FROM CardInvoice ci WHERE ci.cardId = :cardId AND ci.status = 'PAID'")
+    BigDecimal sumPaidInvoicesByCardId(@Param("cardId") UUID cardId);
 }
