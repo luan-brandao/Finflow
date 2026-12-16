@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.springframework.data.domain.Persistable;
 
 
 import java.time.LocalDateTime;
@@ -20,9 +21,8 @@ import java.util.UUID;
 @AllArgsConstructor
 @NoArgsConstructor
 
-public class User {
+public class User implements Persistable<UUID> {
     @Id
-    @GeneratedValue(strategy = GenerationType.AUTO)
     private UUID id;
 
     @Column( length = 20)
@@ -49,5 +49,25 @@ public class User {
     @Column(name = "updated", nullable = false)
     private LocalDateTime updated;
 
+    @Transient
+    private boolean newEntity = true;
+
+    @Override
+    public boolean isNew() {
+        return newEntity;
+    }
+
+    @PrePersist
+    void generateIdIfNeeded() {
+        if (id == null) {
+            id = UUID.randomUUID();
+        }
+    }
+
+    @PostPersist
+    @PostLoad
+    void markAsNotNew() {
+        this.newEntity = false;
+    }
 
 }
