@@ -15,6 +15,8 @@ public class RabbitMQConfig {
     public static final String EXCHANGE_NAME = "finflow.finance.exchange";
     public static final String QUEUE_NAME = "finflow.notifications.queue";
     public static final String ROUTING_KEY_PATTERN = "finance.#";
+    public static final String DLX_NAME = "finflow.dlx";
+    public static final String DLQ_NAME = "finflow.notifications.dlq";
 
     @Bean
     public TopicExchange financeExchange() {
@@ -22,13 +24,31 @@ public class RabbitMQConfig {
     }
 
     @Bean
+    public DirectExchange deadLetterExchange() {
+        return new DirectExchange(DLX_NAME, true, false);
+    }
+
+    @Bean
     public Queue notificationsQueue() {
-        return new Queue(QUEUE_NAME, true);
+        return QueueBuilder.durable(QUEUE_NAME)
+                .withArgument("x-dead-letter-exchange", DLX_NAME)
+                .withArgument("x-dead-letter-routing-key", DLQ_NAME)
+                .build();
+    }
+
+    @Bean
+    public Queue notificationsDeadLetterQueue() {
+        return QueueBuilder.durable(DLQ_NAME).build();
     }
 
     @Bean
     public Binding notificationsBinding(Queue notificationsQueue, TopicExchange financeExchange) {
         return BindingBuilder.bind(notificationsQueue).to(financeExchange).with(ROUTING_KEY_PATTERN);
+    }
+
+    @Bean
+    public Binding deadLetterBinding(Queue notificationsDeadLetterQueue, DirectExchange deadLetterExchange) {
+        return BindingBuilder.bind(notificationsDeadLetterQueue).to(deadLetterExchange).with(DLQ_NAME);
     }
 
     @Bean
