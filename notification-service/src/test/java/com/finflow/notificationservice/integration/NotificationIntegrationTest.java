@@ -9,6 +9,7 @@ import com.finflow.notificationservice.repository.UserNotificationPreferenceRepo
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -77,7 +78,7 @@ class NotificationIntegrationTest {
         // Wait a short time for RabbitMQ asynchronous consumer to pick and save to Postgres
         boolean processed = false;
         for (int i = 0; i < 30; i++) {
-            List<Notification> list = notificationRepository.findByUserIdOrderByCreatedAtDesc(userId);
+            List<Notification> list = notificationRepository.findByUserId(userId, PageRequest.of(0, 20)).getContent();
             if (!list.isEmpty()) {
                 processed = true;
                 break;
@@ -87,7 +88,7 @@ class NotificationIntegrationTest {
 
         assertThat(processed).isTrue();
 
-        List<Notification> savedList = notificationRepository.findByUserIdOrderByCreatedAtDesc(userId);
+        List<Notification> savedList = notificationRepository.findByUserId(userId, PageRequest.of(0, 20)).getContent();
         assertThat(savedList).hasSize(1);
         Notification notification = savedList.get(0);
         assertThat(notification.getEventId()).isEqualTo(eventId);
@@ -100,7 +101,7 @@ class NotificationIntegrationTest {
         TimeUnit.MILLISECONDS.sleep(1000); // Wait for consumer to process
 
         // The list must still have size 1 (the duplicate event is discarded gracefully)
-        List<Notification> listAfterDuplicate = notificationRepository.findByUserIdOrderByCreatedAtDesc(userId);
+        List<Notification> listAfterDuplicate = notificationRepository.findByUserId(userId, PageRequest.of(0, 20)).getContent();
         assertThat(listAfterDuplicate).hasSize(1);
     }
 }

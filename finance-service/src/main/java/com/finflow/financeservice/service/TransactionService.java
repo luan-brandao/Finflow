@@ -1,6 +1,7 @@
 
 package com.finflow.financeservice.service;
 
+import com.finflow.financeservice.dto.PageResponseDTO;
 import com.finflow.financeservice.dto.TransactionRequestDTO;
 import com.finflow.financeservice.dto.TransactionResponseDTO;
 import com.finflow.financeservice.exception.AccessDeniedException;
@@ -13,6 +14,7 @@ import com.finflow.financeservice.repository.CardRepository;
 import com.finflow.financeservice.repository.GoalRepository;
 import com.finflow.financeservice.security.AuthenticatedUserProvider;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -74,15 +76,15 @@ public class TransactionService {
     }
 
     @Transactional(readOnly = true)
-    public List<TransactionResponseDTO> findAll() {
+    public PageResponseDTO<TransactionResponseDTO> findAll(Pageable pageable) {
 
         UUID userId = authenticatedUserProvider.getUserId();
 
-        return transactionRepository
-                .findByUserId(userId)
-                .stream()
-                .map(transactionMapper::toResponseDTO)
-                .toList();
+        return PageResponseDTO.from(
+                transactionRepository
+                        .findByUserId(userId, pageable)
+                        .map(transactionMapper::toResponseDTO)
+        );
     }
 
     @Transactional(readOnly = true)

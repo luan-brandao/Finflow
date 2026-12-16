@@ -1,15 +1,18 @@
 package com.finflow.financeservice.controller;
 
+import com.finflow.financeservice.dto.PageResponseDTO;
 import com.finflow.financeservice.dto.TransactionRequestDTO;
 import com.finflow.financeservice.dto.TransactionResponseDTO;
 import com.finflow.financeservice.service.TransactionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -30,10 +33,12 @@ public class TransactionController {
     }
 
     @GetMapping
-    public ResponseEntity<List<TransactionResponseDTO>> findAll() {
+    public ResponseEntity<PageResponseDTO<TransactionResponseDTO>> findAll(
+            @PageableDefault(size = 20, sort = "date", direction = Sort.Direction.DESC) Pageable pageable
+    ) {
 
         return ResponseEntity.ok(
-                transactionService.findAll()
+                transactionService.findAll(pageable)
         );
     }
 

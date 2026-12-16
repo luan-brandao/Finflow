@@ -1,9 +1,11 @@
 import { api } from './api'
-import type { Notification, UserNotificationPreference } from '../types'
+import type { Notification, PageResponse, UserNotificationPreference } from '../types'
 
 export const notificationService = {
-  async findAll(): Promise<Notification[]> {
-    const response = await api.get<Notification[]>('/api/notifications')
+  async findAll(page = 0, size = 20): Promise<PageResponse<Notification>> {
+    const response = await api.get<PageResponse<Notification>>('/api/notifications', {
+      params: { page, size }
+    })
     return response.data
   },
 

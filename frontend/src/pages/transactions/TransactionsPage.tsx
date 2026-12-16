@@ -72,7 +72,7 @@ export default function TransactionsPage() {
         goalService.findAll()
       ])
       
-      setTransactions(txs)
+      setTransactions(txs.content)
       setCategories(cats)
       setLocalCards(cardsData)
       setGoals(goalsData)

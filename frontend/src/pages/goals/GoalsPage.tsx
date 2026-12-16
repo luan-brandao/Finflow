@@ -61,7 +61,7 @@ export default function GoalsPage() {
         transactionService.findAll()
       ])
       setGoals(goalsData)
-      setAllTransactions(txsData)
+      setAllTransactions(txsData.content)
     } catch (err: any) {
       console.error(err)
       setError('Erro ao carregar seus objetivos e metas financeiras.')
