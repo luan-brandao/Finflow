@@ -1,5 +1,7 @@
 # Finflow — Sistema de Controle Financeiro Pessoal
 
+[![CI](https://github.com/luan-brandao/Finflow/actions/workflows/ci.yml/badge.svg)](https://github.com/luan-brandao/Finflow/actions/workflows/ci.yml)
+
 O **Finflow** é uma plataforma moderna e resiliente de planejamento e controle financeiro pessoal, projetada sob a arquitetura de **Microsserviços** de alto desempenho orientados a eventos. O sistema permite que usuários registrem lançamentos, planejem orçamentos por categorias, configurem cartões de crédito e gerenciem suas metas de poupança sob uma experiência visual minimalista, limpa e fluida.
 
 Este repositório é um **Monorepo** completo que unifica todas as aplicações e componentes do ecossistema Finflow: os microsserviços Java/Spring, as ferramentas de infraestrutura (Eureka, RabbitMQ, PostgreSQL) e a interface do usuário (React + TypeScript).
