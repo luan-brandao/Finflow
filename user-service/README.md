@@ -61,7 +61,7 @@ user-service/
     │   │   ├── repository/                    # Interfaces de acesso ao banco (Spring Data JPA)
     │   │   ├── security/                      # Filtro de interceptação de requisição JWT
     │   │   ├── service/                       # Regras de negócio e geração de tokens
-    │   │   └── tdo/                           # Objetos de Transferência de Dados (DTOs)
+    │   │   └── dto/                           # Objetos de Transferência de Dados (DTOs)
     │   └── resources/
     │       ├── application.properties         # Configurações globais e de produção
     │       ├── application-test.properties    # Configurações específicas para ambiente de testes
@@ -70,7 +70,6 @@ user-service/
         └── java/com/finflow/userservice/      # Testes unitários, de integração e Testcontainers
 ```
 
-*Nota: O pacote de DTOs possui o nome físico `tdo` na estrutura do projeto.*
 
 ---
 
