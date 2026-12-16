@@ -6,7 +6,6 @@ import com.finflow.financeservice.dto.MonthlySummaryDTO;
 import com.finflow.financeservice.dto.RecentTransactionDTO;
 import com.finflow.financeservice.dto.TopExpenseDTO;
 import com.finflow.financeservice.dto.CardResponseDTO;
-import com.finflow.financeservice.exception.AccessDeniedException;
 import com.finflow.financeservice.model.TransactionType;
 import com.finflow.financeservice.projection.CategorySummaryProjection;
 import com.finflow.financeservice.projection.MonthlySummaryProjection;
@@ -16,10 +15,9 @@ import com.finflow.financeservice.repository.TransactionRepository;
 import com.finflow.financeservice.repository.MonthlyIncomeRepository;
 import com.finflow.financeservice.repository.CategoryRepository;
 import com.finflow.financeservice.model.Transaction;
+import com.finflow.financeservice.security.AuthenticatedUserProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +34,7 @@ public class DashboardService {
     private final MonthlyIncomeRepository monthlyIncomeRepository;
     private final CategoryRepository categoryRepository;
     private final CardService cardService;
+    private final AuthenticatedUserProvider authenticatedUserProvider;
 
     @Transactional(readOnly = true)
     public DashboardResponseDTO getDashboard(
@@ -65,7 +64,7 @@ public class DashboardService {
             TransactionType type,
             UUID goalId
     ) {
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         // Fetch all transactions for this user and period
         List<Transaction> transactions = transactionRepository.findByUserIdAndPeriod(userId, startDate, endDate);
@@ -295,34 +294,5 @@ public class DashboardService {
                 projection.getCategoryName(),
                 projection.getDate()
         );
-    }
-
-    private UUID getAuthenticatedUserId() {
-
-        Authentication authentication =
-                SecurityContextHolder
-                        .getContext()
-                        .getAuthentication();
-
-        if (authentication == null ||
-                !authentication.isAuthenticated()) {
-
-            throw new AccessDeniedException(
-                    "Usuário não autenticado."
-            );
-        }
-
-        try {
-
-            return UUID.fromString(
-                    authentication.getName()
-            );
-
-        } catch (IllegalArgumentException exception) {
-
-            throw new AccessDeniedException(
-                    "Usuário autenticado inválido."
-            );
-        }
     }
 }

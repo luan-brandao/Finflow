@@ -8,9 +8,8 @@ import com.finflow.financeservice.model.CardInvoice;
 import com.finflow.financeservice.repository.CardRepository;
 import com.finflow.financeservice.repository.CardInvoiceRepository;
 import com.finflow.financeservice.repository.TransactionRepository;
+import com.finflow.financeservice.security.AuthenticatedUserProvider;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,10 +26,11 @@ public class CardInvoiceService {
     private final CardInvoiceRepository cardInvoiceRepository;
     private final TransactionRepository transactionRepository;
     private final EventPublisherService eventPublisherService;
+    private final AuthenticatedUserProvider authenticatedUserProvider;
 
     @Transactional(readOnly = true)
     public List<CardInvoiceResponseDTO> getInvoices(UUID cardId) {
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
         Card card = verifyCardAccess(cardId, userId);
 
         // 1. Get saved invoices from DB
@@ -98,7 +98,7 @@ public class CardInvoiceService {
 
     @Transactional
     public CardInvoiceResponseDTO closeInvoice(UUID cardId, int year, int month) {
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
         Card card = verifyCardAccess(cardId, userId);
 
         Optional<CardInvoice> existing = cardInvoiceRepository.findByCardIdAndYearAndMonth(cardId, year, month);
@@ -143,7 +143,7 @@ public class CardInvoiceService {
 
     @Transactional
     public CardInvoiceResponseDTO payInvoice(UUID cardId, UUID invoiceId) {
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
         verifyCardAccess(cardId, userId);
 
         CardInvoice invoice = cardInvoiceRepository.findById(invoiceId)
@@ -194,19 +194,5 @@ public class CardInvoiceService {
                 ci.getClosedAt(),
                 ci.getPaidAt()
         );
-    }
-
-    private UUID getAuthenticatedUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-
-        if (authentication == null || !authentication.isAuthenticated()) {
-            throw new AccessDeniedException("Usuário não autenticado.");
-        }
-
-        try {
-            return UUID.fromString(authentication.getName());
-        } catch (IllegalArgumentException exception) {
-            throw new AccessDeniedException("Usuário autenticado inválido.");
-        }
     }
 }

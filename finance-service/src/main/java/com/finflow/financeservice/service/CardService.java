@@ -2,16 +2,14 @@ package com.finflow.financeservice.service;
 
 import com.finflow.financeservice.dto.CardRequestDTO;
 import com.finflow.financeservice.dto.CardResponseDTO;
-import com.finflow.financeservice.exception.AccessDeniedException;
 import com.finflow.financeservice.exception.ResourceNotFoundException;
 import com.finflow.financeservice.mapper.CardMapper;
 import com.finflow.financeservice.model.Card;
 import com.finflow.financeservice.repository.CardRepository;
 import com.finflow.financeservice.repository.TransactionRepository;
 import com.finflow.financeservice.repository.CardInvoiceRepository;
+import com.finflow.financeservice.security.AuthenticatedUserProvider;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,10 +25,11 @@ public class CardService {
     private final TransactionRepository transactionRepository;
     private final CardInvoiceRepository cardInvoiceRepository;
     private final CardMapper cardMapper;
+    private final AuthenticatedUserProvider authenticatedUserProvider;
 
     @Transactional
     public CardResponseDTO create(CardRequestDTO request) {
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         if (request.creditLimit().compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("O limite de crédito do cartão não pode ser negativo.");
@@ -50,7 +49,7 @@ public class CardService {
 
     @Transactional(readOnly = true)
     public List<CardResponseDTO> findAll() {
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         return cardRepository.findByUserId(userId)
                 .stream()
@@ -60,7 +59,7 @@ public class CardService {
 
     @Transactional(readOnly = true)
     public CardResponseDTO findById(UUID id) {
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         Card card = cardRepository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Cartão não encontrado."));
@@ -70,7 +69,7 @@ public class CardService {
 
     @Transactional
     public CardResponseDTO update(UUID id, CardRequestDTO request) {
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         Card card = cardRepository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Cartão não encontrado."));
@@ -95,7 +94,7 @@ public class CardService {
 
     @Transactional
     public void delete(UUID id) {
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         Card card = cardRepository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Cartão não encontrado."));
@@ -105,7 +104,7 @@ public class CardService {
 
     @Transactional
     public CardResponseDTO payAdvance(UUID cardId, BigDecimal amount) {
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
         Card card = cardRepository.findByIdAndUserId(cardId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Cartão não encontrado."));
 
@@ -129,19 +128,5 @@ public class CardService {
         }
         BigDecimal available = card.getCreditLimit().subtract(used);
         return cardMapper.toResponseDTO(card, used, available);
-    }
-
-    private UUID getAuthenticatedUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-
-        if (authentication == null || !authentication.isAuthenticated()) {
-            throw new AccessDeniedException("Usuário não autenticado.");
-        }
-
-        try {
-            return UUID.fromString(authentication.getName());
-        } catch (IllegalArgumentException exception) {
-            throw new AccessDeniedException("Usuário autenticado inválido.");
-        }
     }
 }

@@ -10,9 +10,8 @@ import com.finflow.financeservice.repository.GoalRepository;
 import com.finflow.financeservice.repository.TransactionRepository;
 import com.finflow.financeservice.repository.CategoryRepository;
 import com.finflow.financeservice.model.Transaction;
+import com.finflow.financeservice.security.AuthenticatedUserProvider;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,10 +26,11 @@ public class GoalService {
     private final TransactionRepository transactionRepository;
     private final CategoryRepository categoryRepository;
     private final GoalMapper goalMapper;
+    private final AuthenticatedUserProvider authenticatedUserProvider;
 
     @Transactional
     public GoalResponseDTO create(GoalRequestDTO request) {
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         Goal goal = goalMapper.toEntity(request);
         goal.setUserId(userId);
@@ -46,7 +46,7 @@ public class GoalService {
 
     @Transactional(readOnly = true)
     public List<GoalResponseDTO> findAll() {
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
         return goalRepository.findByUserId(userId)
                 .stream()
                 .map(goalMapper::toDTO)
@@ -55,7 +55,7 @@ public class GoalService {
 
     @Transactional(readOnly = true)
     public GoalResponseDTO findById(UUID id) {
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
         Goal goal = goalRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Meta não encontrada."));
 
@@ -68,7 +68,7 @@ public class GoalService {
 
     @Transactional
     public GoalResponseDTO update(UUID id, GoalRequestDTO request) {
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
         Goal goal = goalRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Meta não encontrada."));
 
@@ -86,7 +86,7 @@ public class GoalService {
 
     @Transactional
     public void delete(UUID id) {
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
         Goal goal = goalRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Meta não encontrada."));
 
@@ -129,19 +129,5 @@ public class GoalService {
         }
 
         goalRepository.delete(goal);
-    }
-
-    private UUID getAuthenticatedUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-
-        if (authentication == null || !authentication.isAuthenticated()) {
-            throw new AccessDeniedException("Usuário não autenticado.");
-        }
-
-        try {
-            return UUID.fromString(authentication.getName());
-        } catch (IllegalArgumentException exception) {
-            throw new AccessDeniedException("Usuário autenticado inválido.");
-        }
     }
 }

@@ -11,9 +11,8 @@ import com.finflow.financeservice.repository.CategoryRepository;
 import com.finflow.financeservice.repository.TransactionRepository;
 import com.finflow.financeservice.repository.CardRepository;
 import com.finflow.financeservice.repository.GoalRepository;
+import com.finflow.financeservice.security.AuthenticatedUserProvider;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,11 +30,12 @@ public class TransactionService {
     private final GoalRepository goalRepository;
     private final EventPublisherService eventPublisherService;
     private final com.finflow.financeservice.repository.CategoryBudgetRepository categoryBudgetRepository;
+    private final AuthenticatedUserProvider authenticatedUserProvider;
 
     @Transactional
     public TransactionResponseDTO create(TransactionRequestDTO request) {
 
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         validateCategory(request.categoryId(), userId);
         validateCard(request.cardId(), request.type(), userId);
@@ -69,7 +69,7 @@ public class TransactionService {
     @Transactional(readOnly = true)
     public List<TransactionResponseDTO> findAll() {
 
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         return transactionRepository
                 .findByUserId(userId)
@@ -81,7 +81,7 @@ public class TransactionService {
     @Transactional(readOnly = true)
     public TransactionResponseDTO findById(UUID id) {
 
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         Transaction transaction = findUserTransaction(id, userId);
 
@@ -94,7 +94,7 @@ public class TransactionService {
             TransactionRequestDTO request
     ) {
 
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         Transaction transaction = findUserTransaction(id, userId);
 
@@ -132,7 +132,7 @@ public class TransactionService {
     @Transactional
     public void delete(UUID id) {
 
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         Transaction transaction = findUserTransaction(id, userId);
 
@@ -249,35 +249,6 @@ public class TransactionService {
                                 "Transação não encontrada."
                         )
                 );
-    }
-
-    private UUID getAuthenticatedUserId() {
-
-        Authentication authentication =
-                SecurityContextHolder
-                        .getContext()
-                        .getAuthentication();
-
-        if (authentication == null ||
-                !authentication.isAuthenticated()) {
-
-            throw new AccessDeniedException(
-                    "Usuário não autenticado."
-            );
-        }
-
-        try {
-
-            return UUID.fromString(
-                    authentication.getName()
-            );
-
-        } catch (IllegalArgumentException exception) {
-
-            throw new AccessDeniedException(
-                    "Usuário autenticado inválido."
-            );
-        }
     }
 
     private void validateGoal(UUID goalId, UUID userId) {
