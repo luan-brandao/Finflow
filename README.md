@@ -126,7 +126,7 @@ Esta seção detalha o roteiro para subir de forma ágil toda a estrutura integr
 Certifique-se de ter instalado em seu computador:
 1. **Git**
 2. **Docker** & **Docker Compose**
-3. **Node.js** (v18 ou superior, para executar o frontend de desenvolvimento)
+3. **Node.js** (v22 ou superior, para executar o frontend de desenvolvimento)
 
 ---
 

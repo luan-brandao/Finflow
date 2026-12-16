@@ -2,14 +2,12 @@ package com.finflow.financeservice.service;
 
 import com.finflow.financeservice.dto.MonthlyIncomeRequestDTO;
 import com.finflow.financeservice.dto.MonthlyIncomeResponseDTO;
-import com.finflow.financeservice.exception.AccessDeniedException;
 import com.finflow.financeservice.exception.ResourceNotFoundException;
 import com.finflow.financeservice.mapper.MonthlyIncomeMapper;
 import com.finflow.financeservice.model.MonthlyIncome;
 import com.finflow.financeservice.repository.MonthlyIncomeRepository;
+import com.finflow.financeservice.security.AuthenticatedUserProvider;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,10 +23,11 @@ public class MonthlyIncomeService {
 
     private final MonthlyIncomeRepository monthlyIncomeRepository;
     private final MonthlyIncomeMapper monthlyIncomeMapper;
+    private final AuthenticatedUserProvider authenticatedUserProvider;
 
     @Transactional
     public MonthlyIncomeResponseDTO createOrUpdate(MonthlyIncomeRequestDTO request) {
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         validateRequest(request);
 
@@ -53,7 +52,7 @@ public class MonthlyIncomeService {
 
     @Transactional(readOnly = true)
     public MonthlyIncomeResponseDTO findCurrentMonthIncome() {
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
         LocalDate now = LocalDate.now();
         int year = now.getYear();
         int month = now.getMonthValue();
@@ -67,7 +66,7 @@ public class MonthlyIncomeService {
 
     @Transactional(readOnly = true)
     public MonthlyIncomeResponseDTO findByYearAndMonth(int year, int month) {
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         MonthlyIncome income = monthlyIncomeRepository
                 .findByUserIdAndYearAndMonth(userId, year, month)
@@ -78,7 +77,7 @@ public class MonthlyIncomeService {
 
     @Transactional(readOnly = true)
     public List<MonthlyIncomeResponseDTO> findAll() {
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         return monthlyIncomeRepository.findByUserIdOrderByYearDescMonthDesc(userId)
                 .stream()
@@ -88,7 +87,7 @@ public class MonthlyIncomeService {
 
     @Transactional
     public void deleteByYearAndMonth(int year, int month) {
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         MonthlyIncome income = monthlyIncomeRepository
                 .findByUserIdAndYearAndMonth(userId, year, month)
@@ -106,20 +105,6 @@ public class MonthlyIncomeService {
         }
         if (request.amount().compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("A renda mensal de referência não pode ser negativa.");
-        }
-    }
-
-    private UUID getAuthenticatedUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-
-        if (authentication == null || !authentication.isAuthenticated()) {
-            throw new AccessDeniedException("Usuário não autenticado.");
-        }
-
-        try {
-            return UUID.fromString(authentication.getName());
-        } catch (IllegalArgumentException exception) {
-            throw new AccessDeniedException("Usuário autenticado inválido.");
         }
     }
 }

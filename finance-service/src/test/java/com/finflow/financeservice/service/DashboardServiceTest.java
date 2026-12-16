@@ -7,15 +7,13 @@ import com.finflow.financeservice.model.TransactionType;
 import com.finflow.financeservice.repository.CategoryRepository;
 import com.finflow.financeservice.repository.MonthlyIncomeRepository;
 import com.finflow.financeservice.repository.TransactionRepository;
+import com.finflow.financeservice.security.AuthenticatedUserProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -42,22 +40,18 @@ class DashboardServiceTest {
     @Mock
     private CardService cardService;
 
+    @Mock
+    private AuthenticatedUserProvider authenticatedUserProvider;
+
     @InjectMocks
     private DashboardService dashboardService;
 
     private UUID userId;
-    private SecurityContext securityContext;
-    private Authentication authentication;
 
     @BeforeEach
     void setUp() {
         userId = UUID.randomUUID();
-        securityContext = mock(SecurityContext.class);
-        authentication = mock(Authentication.class);
-        when(securityContext.getAuthentication()).thenReturn(authentication);
-        SecurityContextHolder.setContext(securityContext);
-        when(authentication.isAuthenticated()).thenReturn(true);
-        when(authentication.getName()).thenReturn(userId.toString());
+        when(authenticatedUserProvider.getUserId()).thenReturn(userId);
     }
 
     @Test

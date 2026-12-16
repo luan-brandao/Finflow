@@ -6,9 +6,8 @@ import com.finflow.financeservice.exception.ResourceNotFoundException;
 import com.finflow.financeservice.mapper.CategoryMapper;
 import com.finflow.financeservice.model.Category;
 import com.finflow.financeservice.repository.CategoryRepository;
+import com.finflow.financeservice.security.AuthenticatedUserProvider;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,11 +20,12 @@ public class CategoryService {
 
     private final CategoryRepository categoryRepository;
     private final CategoryMapper categoryMapper;
+    private final AuthenticatedUserProvider authenticatedUserProvider;
 
     @Transactional
     public CategoryResponseDTO create(CategoryRequestDTO request) {
 
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         if (categoryRepository.existsByNameAndUserId(
                 request.name(),
@@ -50,7 +50,7 @@ public class CategoryService {
     @Transactional(readOnly = true)
     public List<CategoryResponseDTO> findAll() {
 
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         return categoryRepository
                 .findByUserIdIsNullOrUserId(userId)
@@ -62,7 +62,7 @@ public class CategoryService {
     @Transactional(readOnly = true)
     public CategoryResponseDTO findById(UUID id) {
 
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         Category category = categoryRepository
                 .findById(id)
@@ -83,7 +83,7 @@ public class CategoryService {
             CategoryRequestDTO request
     ) {
 
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         Category category = categoryRepository
                 .findById(id)
@@ -115,7 +115,7 @@ public class CategoryService {
     @Transactional
     public void delete(UUID id) {
 
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         Category category = categoryRepository
                 .findById(id)
@@ -128,16 +128,6 @@ public class CategoryService {
         validateAccess(category, userId);
 
         categoryRepository.delete(category);
-    }
-
-    private UUID getAuthenticatedUserId() {
-
-        Authentication authentication =
-                SecurityContextHolder
-                        .getContext()
-                        .getAuthentication();
-
-        return UUID.fromString(authentication.getName());
     }
 
     private void validateAccess(

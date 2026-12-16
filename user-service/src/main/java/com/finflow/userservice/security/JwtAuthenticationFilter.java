@@ -1,7 +1,7 @@
 package com.finflow.userservice.security;
 
 
-import com.finflow.userservice.tdo.ErrorResponse;
+import com.finflow.userservice.dto.ErrorResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;

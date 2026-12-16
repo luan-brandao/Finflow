@@ -1,8 +1,8 @@
 package com.finflow.userservice.controller;
 
 import com.finflow.userservice.service.UserService;
-import com.finflow.userservice.tdo.UserResponseDTO;
-import com.finflow.userservice.tdo.UserUpdateDTO;
+import com.finflow.userservice.dto.UserResponseDTO;
+import com.finflow.userservice.dto.UserUpdateDTO;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;

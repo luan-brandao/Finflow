@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
+import java.math.BigDecimal;
 
 @RestController
 @RequestMapping("/api/cards")
@@ -52,7 +53,7 @@ public class CardController {
     @PostMapping("/{id}/pay-advance")
     public ResponseEntity<CardResponseDTO> payAdvance(
             @PathVariable UUID id,
-            @RequestParam java.math.BigDecimal amount
+            @RequestParam BigDecimal amount
     ) {
         return ResponseEntity.ok(cardService.payAdvance(id, amount));
     }

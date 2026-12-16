@@ -11,14 +11,20 @@ import com.finflow.financeservice.repository.CategoryRepository;
 import com.finflow.financeservice.repository.TransactionRepository;
 import com.finflow.financeservice.repository.CardRepository;
 import com.finflow.financeservice.repository.GoalRepository;
+import com.finflow.financeservice.security.AuthenticatedUserProvider;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
+import com.finflow.financeservice.model.TransactionType;
+import com.finflow.financeservice.repository.CategoryBudgetRepository;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -30,12 +36,13 @@ public class TransactionService {
     private final CardRepository cardRepository;
     private final GoalRepository goalRepository;
     private final EventPublisherService eventPublisherService;
-    private final com.finflow.financeservice.repository.CategoryBudgetRepository categoryBudgetRepository;
+    private final CategoryBudgetRepository categoryBudgetRepository;
+    private final AuthenticatedUserProvider authenticatedUserProvider;
 
     @Transactional
     public TransactionResponseDTO create(TransactionRequestDTO request) {
 
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         validateCategory(request.categoryId(), userId);
         validateCard(request.cardId(), request.type(), userId);
@@ -59,7 +66,7 @@ public class TransactionService {
 
         updateGoalAmountOnCreate(request.goalId(), request.amount(), request.type());
 
-        if (request.type() == com.finflow.financeservice.model.TransactionType.EXPENSE) {
+        if (request.type() == TransactionType.EXPENSE) {
             checkCategoryBudgetLimits(userId, request.categoryId(), request.date());
         }
 
@@ -69,7 +76,7 @@ public class TransactionService {
     @Transactional(readOnly = true)
     public List<TransactionResponseDTO> findAll() {
 
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         return transactionRepository
                 .findByUserId(userId)
@@ -81,7 +88,7 @@ public class TransactionService {
     @Transactional(readOnly = true)
     public TransactionResponseDTO findById(UUID id) {
 
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         Transaction transaction = findUserTransaction(id, userId);
 
@@ -94,7 +101,7 @@ public class TransactionService {
             TransactionRequestDTO request
     ) {
 
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         Transaction transaction = findUserTransaction(id, userId);
 
@@ -105,8 +112,8 @@ public class TransactionService {
         validateCardLimit(request.cardId(), request.type(), request.amount(), id, userId);
 
         UUID oldGoalId = transaction.getGoalId();
-        java.math.BigDecimal oldAmount = transaction.getAmount();
-        com.finflow.financeservice.model.TransactionType oldType = transaction.getType();
+        BigDecimal oldAmount = transaction.getAmount();
+        TransactionType oldType = transaction.getType();
 
         transaction.setDescription(request.description());
         transaction.setAmount(request.amount());
@@ -122,7 +129,7 @@ public class TransactionService {
         updateGoalAmountOnDelete(oldGoalId, oldAmount, oldType);
         updateGoalAmountOnCreate(request.goalId(), request.amount(), request.type());
 
-        if (request.type() == com.finflow.financeservice.model.TransactionType.EXPENSE) {
+        if (request.type() == TransactionType.EXPENSE) {
             checkCategoryBudgetLimits(userId, request.categoryId(), request.date());
         }
 
@@ -132,13 +139,13 @@ public class TransactionService {
     @Transactional
     public void delete(UUID id) {
 
-        UUID userId = getAuthenticatedUserId();
+        UUID userId = authenticatedUserProvider.getUserId();
 
         Transaction transaction = findUserTransaction(id, userId);
 
         UUID goalId = transaction.getGoalId();
-        java.math.BigDecimal amount = transaction.getAmount();
-        com.finflow.financeservice.model.TransactionType type = transaction.getType();
+        BigDecimal amount = transaction.getAmount();
+        TransactionType type = transaction.getType();
 
         transactionRepository.delete(transaction);
 
@@ -171,14 +178,14 @@ public class TransactionService {
 
     private void validateCard(
             UUID cardId,
-            com.finflow.financeservice.model.TransactionType type,
+            TransactionType type,
             UUID userId
     ) {
         if (cardId == null) {
             return;
         }
 
-        if (type == com.finflow.financeservice.model.TransactionType.INCOME) {
+        if (type == TransactionType.INCOME) {
             throw new IllegalArgumentException(
                     "Receitas não podem ser associadas a um cartão de crédito."
             );
@@ -201,12 +208,12 @@ public class TransactionService {
 
     private void validateCardLimit(
             UUID cardId,
-            com.finflow.financeservice.model.TransactionType type,
-            java.math.BigDecimal amount,
+            TransactionType type,
+            BigDecimal amount,
             UUID excludeTransactionId,
             UUID userId
     ) {
-        if (cardId == null || type != com.finflow.financeservice.model.TransactionType.EXPENSE) {
+        if (cardId == null || type != TransactionType.EXPENSE) {
             return;
         }
 
@@ -218,19 +225,19 @@ public class TransactionService {
                         )
                 );
 
-        java.math.BigDecimal used = transactionRepository.sumExpenseByCardId(cardId);
+        BigDecimal used = transactionRepository.sumExpenseByCardId(cardId);
 
         if (excludeTransactionId != null) {
             var oldTx = transactionRepository.findByIdAndUserId(excludeTransactionId, userId)
                     .orElseThrow(() -> new ResourceNotFoundException("Transação não encontrada."));
-            if (oldTx.getCardId() != null && oldTx.getCardId().equals(cardId) && oldTx.getType() == com.finflow.financeservice.model.TransactionType.EXPENSE) {
+            if (oldTx.getCardId() != null && oldTx.getCardId().equals(cardId) && oldTx.getType() == TransactionType.EXPENSE) {
                 used = used.subtract(oldTx.getAmount());
             }
         }
 
-        java.math.BigDecimal newTotal = used.add(amount);
+        BigDecimal newTotal = used.add(amount);
         if (newTotal.compareTo(card.getCreditLimit()) > 0) {
-            java.math.BigDecimal available = card.getCreditLimit().subtract(used);
+            BigDecimal available = card.getCreditLimit().subtract(used);
             throw new IllegalArgumentException(
                     "Esta despesa ultrapassa o limite disponível do cartão. Limite disponível: R$ " + available
             );
@@ -251,35 +258,6 @@ public class TransactionService {
                 );
     }
 
-    private UUID getAuthenticatedUserId() {
-
-        Authentication authentication =
-                SecurityContextHolder
-                        .getContext()
-                        .getAuthentication();
-
-        if (authentication == null ||
-                !authentication.isAuthenticated()) {
-
-            throw new AccessDeniedException(
-                    "Usuário não autenticado."
-            );
-        }
-
-        try {
-
-            return UUID.fromString(
-                    authentication.getName()
-            );
-
-        } catch (IllegalArgumentException exception) {
-
-            throw new AccessDeniedException(
-                    "Usuário autenticado inválido."
-            );
-        }
-    }
-
     private void validateGoal(UUID goalId, UUID userId) {
         if (goalId == null) {
             return;
@@ -291,8 +269,8 @@ public class TransactionService {
         }
     }
 
-    private void validateGoalWithdrawal(UUID goalId, com.finflow.financeservice.model.TransactionType type, java.math.BigDecimal amount, UUID excludeTransactionId, UUID userId) {
-        if (goalId == null || type != com.finflow.financeservice.model.TransactionType.EXPENSE) {
+    private void validateGoalWithdrawal(UUID goalId, TransactionType type, BigDecimal amount, UUID excludeTransactionId, UUID userId) {
+        if (goalId == null || type != TransactionType.EXPENSE) {
             return;
         }
         var goal = goalRepository.findById(goalId)
@@ -301,12 +279,12 @@ public class TransactionService {
             throw new AccessDeniedException("Você não tem acesso a esta meta.");
         }
 
-        java.math.BigDecimal currentAmount = goal.getCurrentAmount() != null ? goal.getCurrentAmount() : java.math.BigDecimal.ZERO;
+        BigDecimal currentAmount = goal.getCurrentAmount() != null ? goal.getCurrentAmount() : BigDecimal.ZERO;
         
         if (excludeTransactionId != null) {
             var oldTx = transactionRepository.findByIdAndUserId(excludeTransactionId, userId).orElse(null);
             if (oldTx != null && goalId.equals(oldTx.getGoalId())) {
-                if (oldTx.getType() == com.finflow.financeservice.model.TransactionType.INCOME) {
+                if (oldTx.getType() == TransactionType.INCOME) {
                     currentAmount = currentAmount.subtract(oldTx.getAmount());
                 } else {
                     currentAmount = currentAmount.add(oldTx.getAmount());
@@ -321,22 +299,22 @@ public class TransactionService {
         }
     }
 
-    private void updateGoalAmountOnCreate(UUID goalId, java.math.BigDecimal amount, com.finflow.financeservice.model.TransactionType type) {
+    private void updateGoalAmountOnCreate(UUID goalId, BigDecimal amount, TransactionType type) {
         if (goalId == null) return;
         var goal = goalRepository.findById(goalId).orElse(null);
         if (goal != null) {
-            if (type == com.finflow.financeservice.model.TransactionType.INCOME) {
+            if (type == TransactionType.INCOME) {
                 goal.setCurrentAmount(goal.getCurrentAmount().add(amount));
             } else {
                 goal.setCurrentAmount(goal.getCurrentAmount().subtract(amount));
             }
 
             if (goal.getCurrentAmount().compareTo(goal.getTargetAmount()) >= 0 && !goal.isReachedNotified()) {
-                boolean early = !java.time.LocalDate.now().isAfter(goal.getTargetDate());
+                boolean early = !LocalDate.now().isAfter(goal.getTargetDate());
                 String eventType = early ? "GOAL_REACHED_EARLY" : "GOAL_REACHED";
                 String routingKey = early ? "finance.goal.reached.early" : "finance.goal.reached";
 
-                java.util.Map<String, Object> payload = new java.util.HashMap<>();
+                Map<String, Object> payload = new HashMap<>();
                 payload.put("goalId", goal.getId());
                 payload.put("goalTitle", goal.getTitle());
                 payload.put("currentAmount", goal.getCurrentAmount());
@@ -353,11 +331,11 @@ public class TransactionService {
         }
     }
 
-    private void updateGoalAmountOnDelete(UUID goalId, java.math.BigDecimal amount, com.finflow.financeservice.model.TransactionType type) {
+    private void updateGoalAmountOnDelete(UUID goalId, BigDecimal amount, TransactionType type) {
         if (goalId == null) return;
         var goal = goalRepository.findById(goalId).orElse(null);
         if (goal != null) {
-            if (type == com.finflow.financeservice.model.TransactionType.INCOME) {
+            if (type == TransactionType.INCOME) {
                 goal.setCurrentAmount(goal.getCurrentAmount().subtract(amount));
             } else {
                 goal.setCurrentAmount(goal.getCurrentAmount().add(amount));
@@ -369,38 +347,38 @@ public class TransactionService {
         }
     }
 
-    private void checkCategoryBudgetLimits(UUID userId, UUID categoryId, java.time.LocalDate date) {
+    private void checkCategoryBudgetLimits(UUID userId, UUID categoryId, LocalDate date) {
         if (categoryId == null) return;
         var budgetOpt = categoryBudgetRepository.findByCategoryId(categoryId);
         if (budgetOpt.isEmpty()) return;
         var budget = budgetOpt.get();
 
-        java.time.LocalDate startOfMonth = date.withDayOfMonth(1);
-        java.time.LocalDate endOfMonth = date.withDayOfMonth(date.lengthOfMonth());
+        LocalDate startOfMonth = date.withDayOfMonth(1);
+        LocalDate endOfMonth = date.withDayOfMonth(date.lengthOfMonth());
 
-        List<com.finflow.financeservice.model.Transaction> txs = transactionRepository.findByUserIdAndPeriod(userId, startOfMonth, endOfMonth);
-        java.math.BigDecimal total = txs.stream()
+        List<Transaction> txs = transactionRepository.findByUserIdAndPeriod(userId, startOfMonth, endOfMonth);
+        BigDecimal total = txs.stream()
                 .filter(t -> categoryId.equals(t.getCategoryId()))
-                .filter(t -> t.getType() == com.finflow.financeservice.model.TransactionType.EXPENSE)
-                .map(com.finflow.financeservice.model.Transaction::getAmount)
-                .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+                .filter(t -> t.getType() == TransactionType.EXPENSE)
+                .map(Transaction::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        java.math.BigDecimal limit = budget.getLimitAmount();
-        if (limit.compareTo(java.math.BigDecimal.ZERO) <= 0) return;
+        BigDecimal limit = budget.getLimitAmount();
+        if (limit.compareTo(BigDecimal.ZERO) <= 0) return;
 
-        java.math.BigDecimal ratio = total.divide(limit, 4, java.math.RoundingMode.HALF_UP);
+        BigDecimal ratio = total.divide(limit, 4, RoundingMode.HALF_UP);
         
         var category = categoryRepository.findById(categoryId).orElse(null);
         String categoryName = category != null ? category.getName() : "Categoria";
 
-        java.util.Map<String, Object> payload = new java.util.HashMap<>();
+        Map<String, Object> payload = new HashMap<>();
         payload.put("categoryId", categoryId);
         payload.put("categoryName", categoryName);
         payload.put("budgetLimit", limit);
         payload.put("currentUsage", total);
 
         if (total.compareTo(limit) > 0 && !budget.isNotifiedOver()) {
-            payload.put("percentage", ratio.multiply(java.math.BigDecimal.valueOf(100)).intValue());
+            payload.put("percentage", ratio.multiply(BigDecimal.valueOf(100)).intValue());
             eventPublisherService.publishEvent("finance.budget.threshold", "BUDGET_EXCEEDED", userId, payload);
             budget.setNotifiedOver(true);
             categoryBudgetRepository.save(budget);
@@ -409,8 +387,8 @@ public class TransactionService {
             eventPublisherService.publishEvent("finance.budget.threshold", "BUDGET_PERCENT_100", userId, payload);
             budget.setNotified100(true);
             categoryBudgetRepository.save(budget);
-        } else if (ratio.compareTo(java.math.BigDecimal.valueOf(0.80)) >= 0 && total.compareTo(limit) < 0 && !budget.isNotified80()) {
-            payload.put("percentage", ratio.multiply(java.math.BigDecimal.valueOf(100)).intValue());
+        } else if (ratio.compareTo(BigDecimal.valueOf(0.80)) >= 0 && total.compareTo(limit) < 0 && !budget.isNotified80()) {
+            payload.put("percentage", ratio.multiply(BigDecimal.valueOf(100)).intValue());
             eventPublisherService.publishEvent("finance.budget.threshold", "BUDGET_PERCENT_80", userId, payload);
             budget.setNotified80(true);
             categoryBudgetRepository.save(budget);
