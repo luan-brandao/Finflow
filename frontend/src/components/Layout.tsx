@@ -50,7 +50,7 @@ export default function Layout({ children }: LayoutProps) {
     setLoadingNotifications(true)
     try {
       const list = await notificationService.findAll()
-      setNotifications(list)
+      setNotifications(list.content)
       const count = await notificationService.countUnread()
       setUnreadCount(count)
     } catch (err) {

@@ -1,16 +1,19 @@
 package com.finflow.notificationservice.controller;
 
 import com.finflow.notificationservice.dto.NotificationResponseDTO;
+import com.finflow.notificationservice.dto.PageResponseDTO;
 import com.finflow.notificationservice.dto.UserNotificationPreferenceDTO;
 import com.finflow.notificationservice.exception.AccessDeniedException;
 import com.finflow.notificationservice.service.NotificationService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -21,9 +24,11 @@ public class NotificationController {
     private final NotificationService notificationService;
 
     @GetMapping
-    public ResponseEntity<List<NotificationResponseDTO>> findAll() {
+    public ResponseEntity<PageResponseDTO<NotificationResponseDTO>> findAll(
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
+    ) {
         UUID userId = getAuthenticatedUserId();
-        return ResponseEntity.ok(notificationService.findAllForUser(userId));
+        return ResponseEntity.ok(notificationService.findAllForUser(userId, pageable));
     }
 
     @GetMapping("/unread/count")

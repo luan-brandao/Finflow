@@ -1,6 +1,7 @@
 package com.finflow.notificationservice.service;
 
 import com.finflow.notificationservice.dto.NotificationResponseDTO;
+import com.finflow.notificationservice.dto.PageResponseDTO;
 import com.finflow.notificationservice.dto.UserNotificationPreferenceDTO;
 import com.finflow.notificationservice.exception.AccessDeniedException;
 import com.finflow.notificationservice.exception.ResourceNotFoundException;
@@ -10,6 +11,7 @@ import com.finflow.notificationservice.model.UserNotificationPreference;
 import com.finflow.notificationservice.repository.NotificationRepository;
 import com.finflow.notificationservice.repository.UserNotificationPreferenceRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,11 +28,11 @@ public class NotificationService {
     private final NotificationMapper mapper;
 
     @Transactional(readOnly = true)
-    public List<NotificationResponseDTO> findAllForUser(UUID userId) {
-        return notificationRepository.findByUserIdOrderByCreatedAtDesc(userId)
-                .stream()
-                .map(mapper::toResponseDTO)
-                .toList();
+    public PageResponseDTO<NotificationResponseDTO> findAllForUser(UUID userId, Pageable pageable) {
+        return PageResponseDTO.from(
+                notificationRepository.findByUserId(userId, pageable)
+                        .map(mapper::toResponseDTO)
+        );
     }
 
     @Transactional(readOnly = true)
@@ -54,10 +56,7 @@ public class NotificationService {
 
     @Transactional
     public void markAllAsRead(UUID userId) {
-        List<Notification> unread = notificationRepository.findByUserIdOrderByCreatedAtDesc(userId)
-                .stream()
-                .filter(n -> !n.isRead())
-                .toList();
+        List<Notification> unread = notificationRepository.findByUserIdAndIsReadFalse(userId);
 
         for (Notification n : unread) {
             n.setRead(true);

@@ -1,9 +1,11 @@
 import { api } from './api'
-import type { Transaction, TransactionRequest } from '../types'
+import type { PageResponse, Transaction, TransactionRequest } from '../types'
 
 export const transactionService = {
-  async findAll(): Promise<Transaction[]> {
-    const response = await api.get<Transaction[]>('/api/transactions')
+  async findAll(page = 0, size = 100): Promise<PageResponse<Transaction>> {
+    const response = await api.get<PageResponse<Transaction>>('/api/transactions', {
+      params: { page, size }
+    })
     return response.data
   },
 

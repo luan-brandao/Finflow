@@ -1,6 +1,7 @@
 package com.finflow.notificationservice.service;
 
 import com.finflow.notificationservice.dto.NotificationResponseDTO;
+import com.finflow.notificationservice.dto.PageResponseDTO;
 import com.finflow.notificationservice.dto.UserNotificationPreferenceDTO;
 import com.finflow.notificationservice.exception.ResourceNotFoundException;
 import com.finflow.notificationservice.mapper.NotificationMapper;
@@ -14,6 +15,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -56,14 +60,17 @@ class NotificationServiceTest {
         NotificationResponseDTO dto1 = mock(NotificationResponseDTO.class);
         NotificationResponseDTO dto2 = mock(NotificationResponseDTO.class);
 
-        when(notificationRepository.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(List.of(n1, n2));
+        Pageable pageable = PageRequest.of(0, 20);
+        when(notificationRepository.findByUserId(userId, pageable))
+                .thenReturn(new PageImpl<>(List.of(n1, n2), pageable, 2));
         when(mapper.toResponseDTO(n1)).thenReturn(dto1);
         when(mapper.toResponseDTO(n2)).thenReturn(dto2);
 
-        List<NotificationResponseDTO> result = notificationService.findAllForUser(userId);
+        PageResponseDTO<NotificationResponseDTO> result = notificationService.findAllForUser(userId, pageable);
 
-        assertEquals(2, result.size());
-        verify(notificationRepository).findByUserIdOrderByCreatedAtDesc(userId);
+        assertEquals(2, result.content().size());
+        assertEquals(2, result.totalElements());
+        verify(notificationRepository).findByUserId(userId, pageable);
     }
 
     @Test
@@ -104,7 +111,7 @@ class NotificationServiceTest {
         n2.setUserId(userId);
         n2.setRead(false);
 
-        when(notificationRepository.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(List.of(n1, n2));
+        when(notificationRepository.findByUserIdAndIsReadFalse(userId)).thenReturn(List.of(n1, n2));
 
         notificationService.markAllAsRead(userId);
 
