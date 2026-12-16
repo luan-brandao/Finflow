@@ -96,6 +96,7 @@ services:
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}
       JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET no .env}
+      DEMO_SEED_ENABLED: ${DEMO_SEED_ENABLED:-true}
 
 
   finance-service:
@@ -125,6 +126,7 @@ services:
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:?Defina RABBITMQ_USER no .env}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Defina RABBITMQ_PASSWORD no .env}
       JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET no .env}
+      DEMO_SEED_ENABLED: ${DEMO_SEED_ENABLED:-true}
 
 
   notification-service:
