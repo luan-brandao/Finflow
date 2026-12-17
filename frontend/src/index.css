@@ -208,3 +208,9 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .flow-line, .float-slow, .float-slower { animation: none; }
 }
+
+@media print {
+  aside, header, .no-print { display: none !important; }
+  body { background: #ffffff !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

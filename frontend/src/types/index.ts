@@ -150,7 +150,7 @@ export interface MonthlyIncome {
 
 export interface UserUpdateData {
   name: string;
-  currentPassword: string;
+  currentPassword?: string;
   newPassword?: string;
 }
 

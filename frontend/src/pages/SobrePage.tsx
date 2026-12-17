@@ -57,21 +57,6 @@ const infrastructure = [
   },
 ]
 
-const decisions = [
-  {
-    title: 'Microsserviços foram escolha de aprendizado',
-    text: 'Para um produto real deste tamanho, eu começaria com um monolito modular. Aqui a ideia era praticar arquitetura distribuída de verdade: descoberta de serviços, eventos, consistência eventual e os custos disso.',
-  },
-  {
-    title: 'JWT validado em cada serviço',
-    text: 'O gateway não valida token. Cada serviço confere a assinatura e garante que o usuário só acessa os próprios dados, mesmo alterando o ID na URL.',
-  },
-  {
-    title: 'Segredos fora do repositório',
-    text: 'Chaves e senhas vivem em variáveis de ambiente. Sem o arquivo de ambiente, o sistema nem sobe — falha rápida e com a variável faltante nomeada.',
-  },
-]
-
 const stack = [
   'Java 21',
   'Spring Boot',
@@ -174,18 +159,6 @@ export default function SobrePage() {
                   </article>
                 )
               })}
-            </div>
-          </section>
-
-          <section className="mt-14 overflow-hidden rounded-[2rem] bg-gradient-to-br from-brand-700 via-brand-600 to-emerald-600 p-6 text-white shadow-[0_24px_60px_rgba(79,70,229,0.25)] sm:p-10">
-            <h2 className="text-2xl font-bold tracking-tight">Decisões que eu defendo numa entrevista</h2>
-            <div className="mt-8 grid gap-8 md:grid-cols-3">
-              {decisions.map((decision) => (
-                <article key={decision.title}>
-                  <h3 className="text-base font-semibold">{decision.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-indigo-100">{decision.text}</p>
-                </article>
-              ))}
             </div>
           </section>
 
