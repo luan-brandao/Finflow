@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Bell, CreditCard, Target } from 'lucide-react'
 import Logo from './Logo'
+import FlowBackground from './FlowBackground'
 
 interface AuthShellProps {
   side: 'left' | 'right'
@@ -17,8 +18,9 @@ export default function AuthShell({ side, children }: AuthShellProps) {
   const panelFirst = side === 'left'
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4 font-sans text-slate-600 antialiased sm:p-6 lg:p-10">
-      <div className="grid w-full max-w-6xl overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-[0_24px_60px_rgba(15,23,42,0.10)] lg:min-h-[720px] lg:grid-cols-2">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-50 p-4 font-sans text-slate-600 antialiased sm:p-6 lg:p-10">
+      <FlowBackground />
+      <div className="relative grid w-full max-w-6xl overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-[0_24px_60px_rgba(15,23,42,0.10)] lg:min-h-[720px] lg:grid-cols-2">
       <section
         className={`relative hidden overflow-hidden bg-gradient-to-br from-brand-700 via-brand-600 to-emerald-600 text-white lg:flex lg:flex-col lg:justify-between lg:p-12 ${
           panelFirst ? 'auth-panel-from-left order-1' : 'auth-panel-from-right order-2'

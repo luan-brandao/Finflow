@@ -1,183 +1,221 @@
 import { Link } from 'react-router-dom'
+import {
+  ArrowLeft,
+  Bell,
+  Compass,
+  Database,
+  GitBranch,
+  Landmark,
+  MessageSquare,
+  Shield,
+  UserRound,
+} from 'lucide-react'
 import Logo from '../components/Logo'
-import { ArrowLeft, GitBranch, Server, Shield, Layers, MessageSquare, Database } from 'lucide-react'
+import FlowBackground from '../components/FlowBackground'
+
+const services = [
+  {
+    icon: UserRound,
+    name: 'user-service',
+    title: 'Contas e autenticação',
+    text: 'Cadastro, login com JWT, perfis de acesso e onboarding. E-mail imutável, troca de senha só com a senha atual e tokens antigos revogados ao trocar a senha.',
+  },
+  {
+    icon: Landmark,
+    name: 'finance-service',
+    title: 'Núcleo financeiro',
+    text: 'Transações, categorias com orçamento, cartões e faturas, renda mensal e metas de poupança. Publica eventos quando algo importante acontece.',
+  },
+  {
+    icon: Bell,
+    name: 'notification-service',
+    title: 'Notificações',
+    text: 'Consome os eventos do finance-service e gera alertas respeitando as preferências de cada usuário, com retry e fila de mensagens mortas se algo falhar.',
+  },
+]
+
+const infrastructure = [
+  {
+    icon: Shield,
+    title: 'API Gateway',
+    text: 'Ponto único de entrada: roteamento, CORS configurável, limite de tentativas nas rotas de login e cadastro e um ID de correlação que atravessa todos os serviços nos logs.',
+  },
+  {
+    icon: Compass,
+    title: 'Eureka',
+    text: 'Registro dinâmico dos serviços. O gateway encontra cada microsserviço pelo nome, sem endereço fixo no código.',
+  },
+  {
+    icon: MessageSquare,
+    title: 'RabbitMQ',
+    text: 'Eventos assíncronos entre finance e notification, com identificador único por evento para nunca gerar notificação duplicada.',
+  },
+  {
+    icon: Database,
+    title: 'PostgreSQL + Flyway',
+    text: 'Um banco por serviço, com migrations versionadas. Nenhum serviço lê a tabela do vizinho: a conversa é por API ou evento.',
+  },
+]
+
+const decisions = [
+  {
+    title: 'Microsserviços foram escolha de aprendizado',
+    text: 'Para um produto real deste tamanho, eu começaria com um monolito modular. Aqui a ideia era praticar arquitetura distribuída de verdade: descoberta de serviços, eventos, consistência eventual e os custos disso.',
+  },
+  {
+    title: 'JWT validado em cada serviço',
+    text: 'O gateway não valida token. Cada serviço confere a assinatura e garante que o usuário só acessa os próprios dados, mesmo alterando o ID na URL.',
+  },
+  {
+    title: 'Segredos fora do repositório',
+    text: 'Chaves e senhas vivem em variáveis de ambiente. Sem o arquivo de ambiente, o sistema nem sobe — falha rápida e com a variável faltante nomeada.',
+  },
+]
+
+const stack = [
+  'Java 21',
+  'Spring Boot',
+  'React',
+  'TypeScript',
+  'PostgreSQL',
+  'RabbitMQ',
+  'Docker',
+  'GitHub Actions',
+]
 
 export default function SobrePage() {
   return (
-    <div className="min-h-screen bg-[#F9F9FB] text-slate-900 flex flex-col font-sans">
-      {/* Navbar (Same exact premium layout as Home) */}
-      <header className="border-b border-slate-100 px-6 py-4 flex items-center justify-between bg-white/85 backdrop-blur-md sticky top-0 z-50">
-        <div className="flex items-center">
-          <Link to="/" className="flex items-center">
-            <Logo className="w-8 h-8" showText={true} textSize="text-lg" />
+    <div className="flex min-h-screen flex-col bg-slate-50 font-sans text-slate-600">
+      <header className="sticky top-0 z-50 border-b border-slate-200/70 bg-white/80 backdrop-blur-md">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-4">
+          <Link to="/">
+            <Logo className="h-8 w-8" showText textSize="text-lg" textColor="text-slate-950" />
           </Link>
-        </div>
-
-        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-500">
-          <Link to="/" className="hover:text-indigo-600 transition-colors">Início</Link>
-          <span className="text-indigo-600 font-semibold border-b-2 border-indigo-600 py-1">Sobre o Projeto</span>
-        </nav>
-
-        <div className="flex items-center gap-4">
-          <Link 
-            to="/login" 
-            className="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap"
-          >
-            Entrar
-          </Link>
-          <Link 
-            to="/register" 
-            className="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 rounded-lg shadow-sm hover:shadow-indigo-500/10 transition-all duration-200 whitespace-nowrap"
-          >
-            Criar conta
-          </Link>
+          <nav className="hidden items-center gap-6 text-sm font-medium text-slate-500 md:flex">
+            <Link to="/" className="transition-colors hover:text-slate-950">
+              Início
+            </Link>
+            <span className="font-semibold text-brand-700">Sobre o projeto</span>
+          </nav>
+          <div className="flex items-center gap-3">
+            <Link to="/login" className="text-sm font-medium text-slate-600 transition-colors hover:text-slate-950">
+              Entrar
+            </Link>
+            <Link to="/register" className="btn-primary px-4 py-2 text-sm">
+              Criar conta
+            </Link>
+          </div>
         </div>
       </header>
 
-      {/* Main Container */}
-      <main className="flex-1 max-w-4xl mx-auto px-6 py-16 w-full space-y-16">
-        {/* Header Block */}
-        <div className="space-y-4">
-          <Link to="/" className="inline-flex items-center gap-2 text-xs font-semibold text-indigo-600 hover:text-indigo-700 transition-colors group">
-            <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
+      <main className="relative flex-1 overflow-hidden">
+        <FlowBackground />
+        <div className="relative mx-auto w-full max-w-6xl px-6 py-14 sm:py-20">
+          <Link
+            to="/"
+            className="group inline-flex items-center gap-2 text-sm font-medium text-brand-700 transition-colors hover:text-brand-600"
+          >
+            <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
             <span>Voltar para o início</span>
           </Link>
-          <h1 className="text-4xl font-extrabold tracking-tight text-slate-950">
-            Arquitetura do Finflow
+
+          <h1 className="mt-6 max-w-3xl text-4xl font-bold leading-[1.1] tracking-tight text-slate-950 sm:text-5xl">
+            Um domínio simples, com engenharia séria.
           </h1>
-          <p className="text-slate-500 text-lg leading-relaxed max-w-3xl">
-            O Finflow é uma aplicação robusta baseada em uma arquitetura de microsserviços orientada a eventos. Abaixo está detalhado o papel de cada serviço e tecnologia envolvidos na plataforma.
+          <p className="mt-5 max-w-3xl text-lg leading-relaxed text-slate-500">
+            O Finflow é um sistema de finanças pessoais construído como microsserviços Java e Spring Boot,
+            com frontend em React. O domínio é conhecido de propósito: o foco do projeto é a arquitetura
+            por trás dele.
           </p>
+
+          <div className="mt-8 flex flex-wrap gap-2">
+            {stack.map((item) => (
+              <span key={item} className="badge badge-neutral">
+                {item}
+              </span>
+            ))}
+          </div>
+
+          <section className="mt-16">
+            <h2 className="text-2xl font-bold tracking-tight text-slate-950">Os três serviços de negócio</h2>
+            <div className="mt-6 grid gap-4 md:grid-cols-3">
+              {services.map((service) => {
+                const Icon = service.icon
+                return (
+                  <article key={service.name} className="card card-hover p-6">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <p className="mt-4 font-mono text-xs font-semibold uppercase tracking-wide text-brand-700">
+                      {service.name}
+                    </p>
+                    <h3 className="mt-1 text-base font-semibold text-slate-950">{service.title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-500">{service.text}</p>
+                  </article>
+                )
+              })}
+            </div>
+          </section>
+
+          <section className="mt-14">
+            <h2 className="text-2xl font-bold tracking-tight text-slate-950">Infraestrutura</h2>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              {infrastructure.map((item) => {
+                const Icon = item.icon
+                return (
+                  <article key={item.title} className="card card-hover p-6">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                        <Icon className="h-4.5 w-4.5" />
+                      </span>
+                      <h3 className="text-base font-semibold text-slate-950">{item.title}</h3>
+                    </div>
+                    <p className="mt-3 text-sm leading-relaxed text-slate-500">{item.text}</p>
+                  </article>
+                )
+              })}
+            </div>
+          </section>
+
+          <section className="mt-14 overflow-hidden rounded-[2rem] bg-gradient-to-br from-brand-700 via-brand-600 to-emerald-600 p-6 text-white shadow-[0_24px_60px_rgba(79,70,229,0.25)] sm:p-10">
+            <h2 className="text-2xl font-bold tracking-tight">Decisões que eu defendo numa entrevista</h2>
+            <div className="mt-8 grid gap-8 md:grid-cols-3">
+              {decisions.map((decision) => (
+                <article key={decision.title}>
+                  <h3 className="text-base font-semibold">{decision.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-indigo-100">{decision.text}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          <section className="card mt-14 flex flex-col items-center justify-between gap-5 p-6 sm:flex-row sm:p-8">
+            <div className="flex items-center gap-4">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white">
+                LB
+              </span>
+              <div>
+                <p className="text-base font-semibold text-slate-950">Luan Brandão</p>
+                <p className="text-sm text-slate-500">Desenvolvedor do Finflow</p>
+              </div>
+            </div>
+            <a
+              href="https://github.com/luan-brandao/Finflow"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-secondary w-full sm:w-auto"
+            >
+              <GitBranch className="h-4 w-4" />
+              <span>Ver o código no GitHub</span>
+            </a>
+          </section>
         </div>
-
-        {/* Section 1: Overview */}
-        <section className="space-y-4">
-          <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <Layers className="w-6 h-6 text-indigo-500" />
-            <span>Visão Geral do Sistema</span>
-          </h2>
-          <p className="text-slate-600 text-sm leading-relaxed">
-            Diferente de aplicações monolíticas tradicionais, o Finflow divide suas responsabilidades em pequenos serviços independentes e altamente coesos. Essa escolha garante escalabilidade, facilidade de manutenção e isolamento de falhas ao longo de toda a plataforma.
-          </p>
-        </section>
-
-        {/* Section 2: Microsserviços */}
-        <section className="space-y-6">
-          <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <Server className="w-6 h-6 text-indigo-500" />
-            <span>Estrutura de Microsserviços (Backend)</span>
-          </h2>
-          <div className="grid grid-cols-1 gap-6">
-            {/* User Service */}
-            <div className="bg-white border border-slate-200/50 p-6 rounded-xl shadow-sm space-y-2">
-              <span className="px-2 py-0.5 bg-indigo-50 text-indigo-600 text-[10px] font-bold rounded">USER-SERVICE</span>
-              <h3 className="text-base font-bold text-slate-900">Gerenciamento de Usuários e Autenticação</h3>
-              <p className="text-slate-500 text-xs leading-relaxed">
-                Responsável pelo fluxo de criação de contas, login, controle de perfis de acesso (Roles) e gerenciamento de onboarding de novos usuários na plataforma.
-              </p>
-            </div>
-
-            {/* Finance Service */}
-            <div className="bg-white border border-slate-200/50 p-6 rounded-xl shadow-sm space-y-2">
-              <span className="px-2 py-0.5 bg-emerald-50 text-emerald-600 text-[10px] font-bold rounded">FINANCE-SERVICE</span>
-              <h3 className="text-base font-bold text-slate-900">Core Financeiro e Lançamentos</h3>
-              <p className="text-slate-500 text-xs leading-relaxed">
-                Gerencia o núcleo financeiro da plataforma: transações de receitas e despesas, controle e faturas de cartões de crédito, definição de orçamentos por categoria, e acompanhamento em tempo real das metas de poupança configuradas pelo usuário.
-              </p>
-            </div>
-
-            {/* Notification Service */}
-            <div className="bg-white border border-slate-200/50 p-6 rounded-xl shadow-sm space-y-2">
-              <span className="px-2 py-0.5 bg-amber-50 text-amber-600 text-[10px] font-bold rounded">NOTIFICATION-SERVICE</span>
-              <h3 className="text-base font-bold text-slate-900">Notificações e Preferências do Usuário</h3>
-              <p className="text-slate-500 text-xs leading-relaxed">
-                Escuta de forma assíncrona os eventos do sistema e decide, com base nas preferências configuradas individualmente pelo usuário, quais alertas disparar (como alertas de orçamento ultrapassado ou conquistas de metas).
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Section 3: Infraestrutura */}
-        <section className="space-y-6">
-          <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <GitBranch className="w-6 h-6 text-indigo-500" />
-            <span>Infraestrutura e Comunicação</span>
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="bg-white border border-slate-200/50 p-6 rounded-xl shadow-sm space-y-3">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Shield className="w-4 h-4 text-slate-500" />
-                <span>API Gateway & Segurança</span>
-              </h3>
-              <p className="text-slate-500 text-xs leading-relaxed">
-                Atua como o único ponto de entrada para o cliente. É responsável por centralizar o roteamento de requisições externas para seus respectivos microsserviços e validar tokens JWT, protegendo as rotas de forma stateless.
-              </p>
-            </div>
-
-            <div className="bg-white border border-slate-200/50 p-6 rounded-xl shadow-sm space-y-3">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Layers className="w-4 h-4 text-slate-500" />
-                <span>Service Discovery (Eureka)</span>
-              </h3>
-              <p className="text-slate-500 text-xs leading-relaxed">
-                Registra de maneira dinâmica todos os microsserviços ativos. Permite que as instâncias encontrem umas às outras na rede interna sem a necessidade de IPs fixos ou configurações rígidas.
-              </p>
-            </div>
-
-            <div className="bg-white border border-slate-200/50 p-6 rounded-xl shadow-sm space-y-3">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-slate-500" />
-                <span>Eventos Assíncronos (RabbitMQ)</span>
-              </h3>
-              <p className="text-slate-500 text-xs leading-relaxed">
-                Utilizado para o desacoplamento de serviços. Quando um orçamento estoura ou uma meta é atingida, o `finance-service` publica um evento na exchange, que é de forma imediata e assíncrona consumido pelo `notification-service`.
-              </p>
-            </div>
-
-            <div className="bg-white border border-slate-200/50 p-6 rounded-xl shadow-sm space-y-3">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Database className="w-4 h-4 text-slate-500" />
-                <span>Persistência Relacional (PostgreSQL)</span>
-              </h3>
-              <p className="text-slate-500 text-xs leading-relaxed">
-                Cada microsserviço gerencia sua própria base de dados relacional de forma isolada, garantindo a autonomia dos serviços, consistência transacional forte (ACID) e isolamento completo das tabelas de dados.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Section 4: Author Link */}
-        <section className="bg-white border border-slate-200/50 p-8 rounded-2xl shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center font-bold text-slate-700 text-sm select-none">LB</div>
-            <div>
-              <p className="text-xs font-semibold text-slate-900">Luan Brandão</p>
-              <p className="text-[10px] text-slate-400">Desenvolvedor do Finflow</p>
-            </div>
-          </div>
-
-          <a 
-            href="https://github.com/luan-brandao" 
-            target="_blank" 
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-4 py-2 border border-slate-200 hover:bg-slate-50 hover:border-slate-300 text-slate-700 font-medium rounded-lg text-xs transition-all duration-200 w-full sm:w-auto justify-center"
-          >
-            <svg className="w-4 h-4 text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
-              <path d="M9 18c-4.51 2-5-2-7-2" />
-            </svg>
-            <span>Acessar GitHub</span>
-          </a>
-        </section>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-slate-100 bg-white px-6 py-8 text-center sm:text-left">
-        <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <Logo className="w-6 h-6" showText={true} textSize="text-sm" />
-          <div className="flex gap-6 text-xs font-mono text-slate-400">
-            <span>&copy; {new Date().getFullYear()} Finflow.</span>
-          </div>
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-4 px-6 py-8 sm:flex-row">
+          <Logo className="h-6 w-6" showText textSize="text-sm" textColor="text-slate-950" />
+          <p className="text-xs text-slate-400">© {new Date().getFullYear()} Finflow · Controle financeiro pessoal</p>
         </div>
       </footer>
     </div>

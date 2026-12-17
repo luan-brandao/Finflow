@@ -190,3 +190,21 @@ body {
   .auth-panel-from-left, .auth-panel-from-right,
   .auth-form-from-left, .auth-form-from-right { animation: none; }
 }
+
+@keyframes flow-line {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -240; }
+}
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0) translateX(0); }
+  50% { transform: translateY(-24px) translateX(16px); }
+}
+.flow-line {
+  stroke-dasharray: 6 14;
+  animation: flow-line 9s linear infinite;
+}
+.float-slow { animation: float-slow 11s ease-in-out infinite; }
+.float-slower { animation: float-slow 16s ease-in-out infinite reverse; }
+@media (prefers-reduced-motion: reduce) {
+  .flow-line, .float-slow, .float-slower { animation: none; }
+}
