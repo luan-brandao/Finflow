@@ -1,108 +1,97 @@
-# Finflow — Eureka Discovery Server
+# Finflow — Eureka Server
 
-O **Eureka Server** é o servidor de registro e descoberta de serviços (Service Discovery) da arquitetura de microsserviços do Finflow. Baseado na tecnologia Netflix Eureka, ele atua como a lista telefônica centralizada do sistema, onde cada instância de microsserviço ativa se cadastra automaticamente e anuncia seu endereço de rede dinâmico.
-
----
-
-## Responsabilidades e Objetivo
-
-Em uma arquitetura de microsserviços rodando em contêineres Docker, os IPs e as portas das instâncias dos serviços são dinâmicos e efêmeros (mudam a cada deploy, reinicialização ou escalabilidade). 
-
-O **Eureka Server** resolve este problema:
-* **Descoberta Dinâmica de Serviços**: Elimina a necessidade de "chubar" (hardcodar) caminhos ou endereços IP nos arquivos de configuração dos microsserviços.
-* **Comunicação por Nome de Serviço**: Os microsserviços se comunicam usando apenas o nome lógico do serviço (ex: `finance-service`), enquanto o Eureka resolve o IP e a porta de forma transparente em tempo de execução.
-* **Resiliência e Desacoplamento**: Se uma instância falha ou uma nova é adicionada para escalonamento, o Eureka Server atualiza seu catálogo em tempo real, permitindo que o API Gateway redirecione requisições apenas para instâncias saudáveis.
+Servidor de registro e descoberta de serviços (service discovery) do Finflow, baseado no Netflix Eureka. É a lista telefônica do sistema: cada instância se registra ao subir, anuncia endereço e porta, e quem precisa chamar outro serviço pergunta aqui em vez de conhecer IP fixo.
 
 ---
 
-## Fluxo do Service Discovery
+## Para que serve
 
-O ciclo de vida de registro e descoberta de instâncias no Finflow opera sob o seguinte fluxo:
+Em containers, endereço e porta de instância mudam a cada restart ou deploy. Sem descoberta, cada serviço precisaria de endereço fixo configurado na mão — e qualquer mudança quebraria o sistema.
+
+Com o Eureka:
+
+- **Registro automático**: user, finance, notification e gateway se registram ao subir e renovam o registro com heartbeat.
+- **Comunicação por nome lógico**: o gateway roteia para `lb://FINANCE-SERVICE`; o Eureka resolve para uma instância real.
+- **Catálogo vivo**: instância que para de responder sai do catálogo, e o gateway passa a encaminhar só para as que estão de pé. Subir uma segunda instância de um serviço não exige mudar configuração de ninguém.
+
+---
+
+## Fluxo
 
 ```text
-  ┌─────────────────┐             ┌──────────────────────┐             ┌─────────────────────┐
-  │   USER-SERVICE  │             │   FINANCE-SERVICE    │             │ NOTIFICATION-SERVICE│
-  │ (Eureka Client) │             │   (Eureka Client)    │             │   (Eureka Client)   │
-  └────────┬────────┘             └──────────┬───────────┘             └──────────┬──────────┘
-           │                                 │                                    │
-           │ Registra-se                     │ Registra-se                        │ Registra-se
-           ▼                                 ▼                                    ▼
-┌────────────────────────────────────────────────────────────────────────────────────────────┐
-│                                     EUREKA SERVER                                          │
-│                             (Cataloga instâncias ativas)                                   │
-└────────────────────────────────────────────▲───────────────────────────────────────────────┘
-                                             │
-                                             │ Consulta o catálogo
-                                             │ para Load Balancing
-                                    ┌────────┴────────┐
-                                    │   API GATEWAY   │
-                                    │ (Eureka Client) │
-                                    └─────────────────┘
+  USER-SERVICE      FINANCE-SERVICE     NOTIFICATION-SERVICE
+       │                   │                       │
+       └───────── registram-se (heartbeat) ────────┘
+                           ▼
+                    ┌──────────────┐
+                    │ EUREKA SERVER│  catálogo de instâncias
+                    └──────▲───────┘
+                           │ consulta o catálogo
+                    ┌──────┴───────┐
+                    │ API GATEWAY  │  resolve lb:// e balanceia
+                    └──────────────┘
 ```
 
 ---
 
-## Serviços Registrados no Eureka
+## Serviços registrados
 
-Todas as instâncias configuradas com a propriedade do Eureka Client participam do ecossistema de descoberta:
-1. **`USER-SERVICE`**: Cadastra-se na porta dinâmica (ou padrão `8080`).
-2. **`FINANCE-SERVICE`**: Cadastra-se na porta dinâmica (ou padrão `8082`).
-3. **`NOTIFICATION-SERVICE`**: Cadastra-se na porta dinâmica (ou padrão `8084`).
-4. **`API-GATEWAY`**: Cadastra-se no Eureka para ler de forma síncrona o catálogo de microsserviços e aplicar o balanceamento de carga automático.
+| Nome lógico | Serviço | Porta padrão |
+| :--- | :--- | :--- |
+| `USER-SERVICE` | Identidade e autenticação | `8080` |
+| `FINANCE-SERVICE` | Núcleo financeiro | `8082` |
+| `NOTIFICATION-SERVICE` | Notificações por eventos | `8083` |
+| `API-GATEWAY` | Entrada única e roteamento | `8081` |
 
----
-
-## Tecnologias Utilizadas
-
-* **Java 21**: Versão oficial da linguagem.
-* **Spring Boot 4.1.1**: Framework para gerenciamento e inicialização simplificada da aplicação.
-* **Spring Cloud Starter Netflix Eureka Server (Spring Cloud 2025.1.3)**: Módulo de servidor de catálogo Eureka.
-* **Maven**: Gerenciamento de dependências e automação de builds.
+O painel do Eureka, com o catálogo ao vivo, fica em `http://localhost:8761` com o sistema no ar. Health check em `GET /actuator/health`.
 
 ---
 
-## Configuração do Eureka Server
+## Tecnologias
 
-O arquivo de propriedades do Eureka Server (`application.properties`) é extremamente enxuto e desativa comportamentos de cliente para si mesmo:
+- **Java 21** e **Spring Boot 4.1.1**
+- **Spring Cloud Netflix Eureka Server** (Spring Cloud 2025.1.3)
+- **Spring Boot Actuator** (health check)
+- **Maven** (wrapper incluído)
+
+---
+
+## Configuração
+
+O `application.properties` é enxuto e desliga o comportamento de cliente para o próprio servidor:
 
 ```properties
 spring.application.name=eureka-server
-
 server.port=8761
-
-# Desativa o comportamento padrão de o servidor tentar se registrar nele mesmo
 eureka.client.register-with-eureka=false
-
-# Desativa a busca pelo catálogo local para evitar loops desnecessários
 eureka.client.fetch-registry=false
 ```
 
-### Explicação das Propriedades
-* **`server.port=8761`**: Porta padrão oficial do ecossistema Spring Cloud Eureka.
-* **`register-with-eureka=false`**: Impede que este servidor tente se registrar como um cliente em seu próprio catálogo de serviços.
-* **`fetch-registry=false`**: Impede que a instância tente baixar de si mesma o catálogo de serviços durante o ciclo de atualização interna de caches.
+- **`server.port=8761`**: porta padrão do Eureka.
+- **`register-with-eureka=false`**: o servidor não se registra no próprio catálogo.
+- **`fetch-registry=false`**: o servidor não baixa o catálogo de si mesmo.
+
+Os clientes apontam para cá com `eureka.client.service-url.defaultZone=http://eureka-server:8761/eureka` (nome do container na rede do Compose).
+
+**Instância única**: roda um Eureka só, sem replicação entre pares. Para o tamanho atual do projeto é suficiente; em produção com alta disponibilidade, o desenho seria um cluster de Eurekas replicando o catálogo entre si.
 
 ---
 
-## Empacotamento e Execução via Docker
+## Docker
 
-O Eureka Server é empacotado através de um **Dockerfile** de múltiplos estágios:
+Build em múltiplos estágios: Maven com JDK 21 compila e empacota o `.jar` (sem rodar testes); a imagem final é só a JRE (`eclipse-temurin:21-jre`) com o artefato, expondo a porta `8761`.
 
-* **Estágio de Build**: Compila a aplicação usando JDK 21 oficial (`maven:3.9-eclipse-temurin-21`) gerando o arquivo compactado executável `app.jar`.
-* **Estágio de Execução**: Executa a aplicação sob uma JRE enxuta e limpa (`eclipse-temurin:21-jre`).
-* **Porta Exposta**: `8761`.
-* **Relação com o Docker Compose**: No fluxo de inicialização do Docker Compose geral do Finflow, o Eureka Server é o **primeiro** serviço a ser inicializado, pois todos os microsserviços core dependem da disponibilidade do seu catálogo para poderem se registrar.
+No Compose, ele sobe antes dos serviços de negócio, que dependem do catálogo para se registrar. Registro e propagação levam alguns segundos: logo após uma subida do zero, o gateway pode responder `500` até enxergar as instâncias — comportamento esperado do discovery, não erro de código.
 
 ---
 
 ## Testes
 
-O serviço de descoberta de serviços não possui testes unitários ou de integração de negócio específicos mapeados no código, possuindo apenas o teste padrão de sanidade de contexto (`UserServiceApplicationTests`-like):
-* `EurekaServerApplicationTests`: Garante que o contexto da aplicação Spring Boot inicializa e carrega todas as dependências básicas sem erros.
+Apenas o teste de sanidade de contexto (`EurekaServerApplicationTests`), garantindo que a aplicação sobe com as dependências básicas. Não há regra de negócio aqui para testar além disso; o comportamento de descoberta é exercitado na prática a cada subida do sistema e pelos testes de integração dos demais serviços.
 
 ---
 
-## Estrutura do Projeto
+## Estrutura do projeto
 
 ```text
 eureka-server/
@@ -111,9 +100,9 @@ eureka-server/
 └── src/
     ├── main/
     │   ├── java/com/finflow/eurekaserver/
-    │   │   └── EurekaServerApplication.java    # Ativador @EnableEurekaServer
+    │   │   └── EurekaServerApplication.java    # @EnableEurekaServer
     │   └── resources/
-    │       └── application.properties          # Propriedades de porta e cliente do Eureka
+    │       └── application.properties
     └── test/
         └── java/com/finflow/eurekaserver/
             └── EurekaServerApplicationTests.java
