@@ -1,5 +1,5 @@
 import { api } from './api'
-import type { User, UserUpdateData, PaginatedUsers } from '../types'
+import type { AdminUserUpdateData, User, UserUpdateData, PaginatedUsers } from '../types'
 
 export const userService = {
   async getMe(): Promise<User> {
@@ -28,7 +28,7 @@ export const userService = {
     return response.data
   },
 
-  async updateUserByAdmin(id: string, data: UserUpdateData): Promise<User> {
+  async updateUserByAdmin(id: string, data: AdminUserUpdateData): Promise<User> {
     const response = await api.put<User>(`/api/users/${id}`, data)
     return response.data
   },

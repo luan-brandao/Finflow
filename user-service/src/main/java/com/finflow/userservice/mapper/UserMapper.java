@@ -5,6 +5,7 @@ import com.finflow.userservice.dto.UserRequestDTO;
 import com.finflow.userservice.dto.UserResponseDTO;
 import com.finflow.userservice.dto.UserUpdateDTO;
 import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 
 @Mapper(componentModel = "spring")
@@ -14,6 +15,8 @@ public interface UserMapper {
 
     UserResponseDTO toDTO(User user);
 
+    @Mapping(target = "email", ignore = true)
+    @Mapping(target = "password", ignore = true)
     void updateEntity(
             UserUpdateDTO userUpdateDTO,
             @MappingTarget User user

@@ -187,17 +187,18 @@ class UserServiceIntegrationTest {
     @Test
     void shouldUpdateUser() {
 
-        User user =
-                userRepository.save(createUser());
+        User user = createUser();
+        user.setPassword(passwordEncoder.encode("senha-atual"));
+        user = userRepository.save(user);
 
         UserUpdateDTO request = new UserUpdateDTO(
                 "Luan Atualizado",
-                "novo@finflow.com",
+                "senha-atual",
                 "novasenha123"
         );
 
         UserResponseDTO response =
-                userService.updateUser(
+                userService.updateOwnUser(
                         user.getId(),
                         request
                 );
@@ -206,7 +207,7 @@ class UserServiceIntegrationTest {
                 .isEqualTo("Luan Atualizado");
 
         assertThat(response.email())
-                .isEqualTo("novo@finflow.com");
+                .isEqualTo("luan@finflow.com");
 
         User updated =
                 userRepository.findById(user.getId())

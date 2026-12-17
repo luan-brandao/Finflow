@@ -2,6 +2,7 @@ package com.finflow.userservice.security;
 
 
 import com.finflow.userservice.dto.ErrorResponse;
+import com.finflow.userservice.repository.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
@@ -31,16 +32,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final SecretKey secretKey;
     private final ObjectMapper objectMapper;
+    private final UserRepository userRepository;
 
     public JwtAuthenticationFilter(
             @Value("${jwt.secret}") String secret,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            UserRepository userRepository
     ) {
         this.secretKey = Keys.hmacShaKeyFor(
                 Decoders.BASE64.decode(secret)
         );
 
         this.objectMapper = objectMapper;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -71,6 +75,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             String userId = claims.getSubject();
             String role = claims.get("role", String.class);
+            Integer tokenVersion = claims.get("tv", Integer.class);
+
+            boolean tokenRevoked = userRepository
+                    .findById(java.util.UUID.fromString(userId))
+                    .map(user -> tokenVersion == null
+                            || tokenVersion != user.getTokenVersion())
+                    .orElse(true);
+
+            if (tokenRevoked) {
+                sendUnauthorizedResponse(
+                        response,
+                        "Token revogado. Faça login novamente.",
+                        request
+                );
+                return;
+            }
 
             UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(

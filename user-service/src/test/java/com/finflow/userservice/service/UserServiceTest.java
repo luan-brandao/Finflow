@@ -237,64 +237,64 @@ class UserServiceTest {
     @Test
     void shouldUpdateUserSuccessfully() {
         UUID id = UUID.randomUUID();
-        UserUpdateDTO request = new UserUpdateDTO("Luan", "luan@finflow.com", "12345678");
+        UserUpdateDTO request = new UserUpdateDTO("Luan", "senha-atual", "nova-senha-123");
         User user = new User();
         user.setEmail("luan@finflow.com");
+        user.setPassword("hash-senha-atual");
         User updatedUser = new User();
         UserResponseDTO response = mock(UserResponseDTO.class);
 
         when(userRepository.findById(id)).thenReturn(Optional.of(user));
-        when(passwordEncoder.encode("12345678")).thenReturn("encoded-password");
+        when(passwordEncoder.matches("senha-atual", "hash-senha-atual")).thenReturn(true);
+        when(passwordEncoder.encode("nova-senha-123")).thenReturn("encoded-password");
         when(userRepository.save(user)).thenReturn(updatedUser);
         when(userMapper.toDTO(updatedUser)).thenReturn(response);
 
-        UserResponseDTO result = userService.updateUser(id, request);
+        UserResponseDTO result = userService.updateOwnUser(id, request);
 
         assertSame(response, result);
         assertEquals("encoded-password", user.getPassword());
+        assertEquals(1, user.getTokenVersion());
+        assertEquals("luan@finflow.com", user.getEmail());
 
-        verify(userMapper).updateEntity(request, user);
-        verify(passwordEncoder).encode("12345678");
+        verify(passwordEncoder).encode("nova-senha-123");
         verify(userRepository).save(user);
     }
 
     @Test
     void shouldThrowExceptionWhenUpdatingNonExistingUser() {
         UUID id = UUID.randomUUID();
-        UserUpdateDTO request = new UserUpdateDTO("Luan", "luan@finflow.com", "12345678");
+        UserUpdateDTO request = new UserUpdateDTO("Luan", "senha-atual", null);
 
         when(userRepository.findById(id)).thenReturn(Optional.empty());
 
         ResourceNotFoundException exception = assertThrows(
                 ResourceNotFoundException.class,
-                () -> userService.updateUser(id, request)
+                () -> userService.updateOwnUser(id, request)
         );
 
         assertEquals("Usuário não encontrado", exception.getMessage());
 
         verify(userRepository, never()).save(any());
-        verify(userMapper, never()).updateEntity(any(), any());
     }
 
     @Test
-    void shouldThrowExceptionWhenUpdatingToExistingEmail() {
+    void shouldThrowExceptionWhenCurrentPasswordIsWrong() {
         UUID id = UUID.randomUUID();
-        UserUpdateDTO request = new UserUpdateDTO("Luan", "existing@finflow.com", "12345678");
+        UserUpdateDTO request = new UserUpdateDTO("Luan", "senha-errada", "nova-senha-123");
         User user = new User();
-        user.setEmail("old@finflow.com");
+        user.setEmail("luan@finflow.com");
+        user.setPassword("hash-senha-atual");
 
         when(userRepository.findById(id)).thenReturn(Optional.of(user));
-        when(userRepository.existsByEmail("existing@finflow.com")).thenReturn(true);
+        when(passwordEncoder.matches("senha-errada", "hash-senha-atual")).thenReturn(false);
 
-        EmailAlreadyExistsException exception = assertThrows(
-                EmailAlreadyExistsException.class,
-                () -> userService.updateUser(id, request)
+        InvalidCredentialsException exception = assertThrows(
+                InvalidCredentialsException.class,
+                () -> userService.updateOwnUser(id, request)
         );
 
-        assertEquals("existing@finflow.com", exception.getMessage());
-
-        verify(userRepository).existsByEmail("existing@finflow.com");
-        verify(userMapper, never()).updateEntity(any(), any());
+        assertEquals("Senha atual incorreta", exception.getMessage());
         verify(userRepository, never()).save(any());
     }
 

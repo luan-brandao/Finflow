@@ -38,6 +38,9 @@ public class User implements Persistable<UUID> {
     @Column(nullable = false)
     private Role role;
 
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion = 0;
+
     @Column(name = "onboarding_completed", nullable = false)
     private boolean onboardingCompleted = false;
 
