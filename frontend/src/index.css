@@ -165,3 +165,28 @@ body {
     color: black !important;
   }
 }
+
+@keyframes auth-panel-from-left {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+@keyframes auth-panel-from-right {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@keyframes auth-form-from-left {
+  from { opacity: 0; transform: translateX(-48px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes auth-form-from-right {
+  from { opacity: 0; transform: translateX(48px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.auth-panel-from-left { animation: auth-panel-from-left 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+.auth-panel-from-right { animation: auth-panel-from-right 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+.auth-form-from-left { animation: auth-form-from-left 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+.auth-form-from-right { animation: auth-form-from-right 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .auth-panel-from-left, .auth-panel-from-right,
+  .auth-form-from-left, .auth-form-from-right { animation: none; }
+}
