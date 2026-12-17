@@ -8,6 +8,8 @@ COPY frontend/package.json frontend/package.json
 RUN npm ci
 
 COPY frontend frontend
+ARG VITE_API_URL=http://localhost:8081
+ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build
 
 # Estágio 2: serve os arquivos estáticos com Nginx
