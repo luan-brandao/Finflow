@@ -94,7 +94,7 @@ class CardServiceTest {
         when(cardMapper.toResponseDTO(eq(card1), any(BigDecimal.class), any(BigDecimal.class)))
                 .thenReturn(mock(CardResponseDTO.class));
 
-        List<CardResponseDTO> result = cardService.findAll();
+        List<CardResponseDTO> result = cardService.findAll(false);
 
         assertFalse(result.isEmpty());
         assertEquals(1, result.size());

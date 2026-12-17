@@ -6,6 +6,7 @@ public record CategoryResponseDTO(
         UUID id,
         String name,
         UUID userId,
-        boolean isDefault
+        boolean isDefault,
+        boolean archived
 ) {
 }

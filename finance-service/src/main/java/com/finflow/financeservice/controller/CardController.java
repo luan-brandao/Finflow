@@ -27,8 +27,9 @@ public class CardController {
     }
 
     @GetMapping
-    public ResponseEntity<List<CardResponseDTO>> findAll() {
-        return ResponseEntity.ok(cardService.findAll());
+    public ResponseEntity<List<CardResponseDTO>> findAll(
+            @RequestParam(defaultValue = "false") boolean includeArchived) {
+        return ResponseEntity.ok(cardService.findAll(includeArchived));
     }
 
     @GetMapping("/{id}")
@@ -56,5 +57,10 @@ public class CardController {
             @RequestParam BigDecimal amount
     ) {
         return ResponseEntity.ok(cardService.payAdvance(id, amount));
+    }
+
+    @PostMapping("/{id}/restore")
+    public ResponseEntity<CardResponseDTO> restore(@PathVariable UUID id) {
+        return ResponseEntity.ok(cardService.restore(id));
     }
 }

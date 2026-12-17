@@ -83,7 +83,7 @@ class FinanceServiceIntegrationTest {
         assertThat(created.name()).isEqualTo("Visa Gold");
         assertThat(created.creditLimit()).isEqualByComparingTo("3500.00");
 
-        List<CardResponseDTO> list = cardService.findAll();
+        List<CardResponseDTO> list = cardService.findAll(false);
         assertThat(list).hasSize(1);
         assertThat(list.get(0).id()).isEqualTo(created.id());
     }

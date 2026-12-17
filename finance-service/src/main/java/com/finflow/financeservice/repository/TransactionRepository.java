@@ -25,6 +25,12 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
 
     Optional<Transaction> findByIdAndUserId(UUID id, UUID userId);
 
+    boolean existsByCategoryId(UUID categoryId);
+
+    boolean existsByCardId(UUID cardId);
+
+    boolean existsByGoalId(UUID goalId);
+
     @Query("""
             SELECT COALESCE(SUM(t.amount), 0)
             FROM Transaction t

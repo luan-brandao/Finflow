@@ -26,8 +26,9 @@ public class GoalController {
     }
 
     @GetMapping
-    public ResponseEntity<List<GoalResponseDTO>> findAll() {
-        return ResponseEntity.ok(goalService.findAll());
+    public ResponseEntity<List<GoalResponseDTO>> findAll(
+            @RequestParam(defaultValue = "false") boolean includeArchived) {
+        return ResponseEntity.ok(goalService.findAll(includeArchived));
     }
 
     @GetMapping("/{id}")
@@ -47,5 +48,10 @@ public class GoalController {
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         goalService.delete(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/restore")
+    public ResponseEntity<GoalResponseDTO> restore(@PathVariable UUID id) {
+        return ResponseEntity.ok(goalService.restore(id));
     }
 }

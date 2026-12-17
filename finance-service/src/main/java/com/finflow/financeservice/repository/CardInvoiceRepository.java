@@ -14,6 +14,10 @@ import org.springframework.data.repository.query.Param;
 @Repository
 public interface CardInvoiceRepository extends JpaRepository<CardInvoice, UUID> {
     List<CardInvoice> findByCardId(UUID cardId);
+
+    boolean existsByCardId(UUID cardId);
+
+    boolean existsByCardIdAndStatus(UUID cardId, String status);
     Optional<CardInvoice> findByCardIdAndYearAndMonth(UUID cardId, int year, int month);
     List<CardInvoice> findByUserId(UUID userId);
     List<CardInvoice> findByUserIdAndStatus(UUID userId, String status);

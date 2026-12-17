@@ -48,11 +48,12 @@ public class CardService {
     }
 
     @Transactional(readOnly = true)
-    public List<CardResponseDTO> findAll() {
+    public List<CardResponseDTO> findAll(boolean includeArchived) {
         UUID userId = authenticatedUserProvider.getUserId();
 
         return cardRepository.findByUserId(userId)
                 .stream()
+                .filter(card -> includeArchived || card.getArchivedAt() == null)
                 .map(this::mapToResponseDTO)
                 .toList();
     }
@@ -99,7 +100,32 @@ public class CardService {
         Card card = cardRepository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Cartão não encontrado."));
 
-        cardRepository.delete(card);
+        boolean hasHistory = transactionRepository.existsByCardId(id)
+                || cardInvoiceRepository.existsByCardId(id);
+        if (!hasHistory) {
+            cardRepository.delete(card);
+            return;
+        }
+
+        BigDecimal unpaid = transactionRepository.sumExpenseByCardId(id)
+                .subtract(cardInvoiceRepository.sumPaidInvoicesByCardId(id));
+        if (unpaid.compareTo(BigDecimal.ZERO) > 0
+                || cardInvoiceRepository.existsByCardIdAndStatus(id, "CLOSED")) {
+            throw new IllegalArgumentException(
+                    "Este cartão tem fatura em aberto. Feche e pague a fatura antes de arquivar.");
+        }
+
+        card.setArchivedAt(java.time.LocalDateTime.now());
+        cardRepository.save(card);
+    }
+
+    @Transactional
+    public CardResponseDTO restore(UUID id) {
+        UUID userId = authenticatedUserProvider.getUserId();
+        Card card = cardRepository.findByIdAndUserId(id, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Cartão não encontrado."));
+        card.setArchivedAt(null);
+        return mapToResponseDTO(cardRepository.save(card));
     }
 
     @Transactional

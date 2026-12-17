@@ -13,6 +13,7 @@ public record CardResponseDTO(
         BigDecimal used,
         BigDecimal available,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        boolean archived
 ) {
 }

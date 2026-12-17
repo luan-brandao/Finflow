@@ -83,7 +83,8 @@ class GoalServiceTest {
                 new BigDecimal("10000.00"),
                 savedGoal.getTargetDate(),
                 "ACTIVE",
-                LocalDateTime.now()
+                LocalDateTime.now(),
+                false
         );
 
         when(goalMapper.toEntity(request)).thenReturn(goal);
@@ -113,7 +114,7 @@ class GoalServiceTest {
         when(goalMapper.toDTO(goal1)).thenReturn(dto1);
         when(goalMapper.toDTO(goal2)).thenReturn(dto2);
 
-        List<GoalResponseDTO> result = goalService.findAll();
+        List<GoalResponseDTO> result = goalService.findAll(false);
 
         assertEquals(2, result.size());
         verify(goalRepository).findByUserId(userId);

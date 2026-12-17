@@ -16,5 +16,6 @@ public interface CardMapper {
     @Mapping(target = "creditLimit", source = "card.creditLimit")
     @Mapping(target = "createdAt", source = "card.createdAt")
     @Mapping(target = "updatedAt", source = "card.updatedAt")
+    @Mapping(target = "archived", expression = "java(card.getArchivedAt() != null)")
     CardResponseDTO toResponseDTO(Card card, BigDecimal used, BigDecimal available);
 }

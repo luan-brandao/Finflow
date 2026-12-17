@@ -54,4 +54,7 @@ public class Goal {
             currentAmount = BigDecimal.ZERO;
         }
     }
+
+    @Column(name = "archived_at")
+    private LocalDateTime archivedAt;
 }
