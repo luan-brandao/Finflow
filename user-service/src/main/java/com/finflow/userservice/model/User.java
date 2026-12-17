@@ -25,7 +25,7 @@ public class User implements Persistable<UUID> {
     @Id
     private UUID id;
 
-    @Column( length = 20)
+    @Column(length = 70)
     private String name;
 
     @Column(unique = true)
