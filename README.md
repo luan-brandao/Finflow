@@ -47,7 +47,7 @@ flowchart LR
 
 | Serviço | Responsabilidade |
 | --- | --- |
-| [API Gateway](./api-gateway/README.md) | Ponto de entrada único das requisições, roteamento via Eureka e política de CORS |
+| [API Gateway](./api-gateway/README.md) | Ponto de entrada único: roteamento via Eureka, CORS, rate limiting nas rotas de autenticação e correlation ID |
 | [User Service](./user-service/README.md) | Identidade e autenticação: cadastro, login, JWT, BCrypt, perfis `USER`/`ADMIN` |
 | [Finance Service](./finance-service/README.md) | Núcleo financeiro: transações, categorias, orçamentos, cartões, faturas, metas e dashboard |
 | [Notification Service](./notification-service/README.md) | Consome eventos do RabbitMQ e gera notificações conforme as preferências do usuário |
@@ -55,6 +55,22 @@ flowchart LR
 | Frontend | Interface React servida por Nginx no Compose (build Vite em estágio separado) |
 
 A comunicação síncrona passa pelo gateway, que resolve o nome lógico do serviço (`lb://FINANCE-SERVICE`) pelo Eureka. A comunicação entre serviços de negócio é assíncrona: quando algo relevante acontece — meta atingida, fatura vencendo, orçamento estourado — o Finance Service publica um evento numa exchange topic do RabbitMQ e o Notification Service consome e persiste o alerta.
+
+Cada serviço de negócio tem seu próprio banco PostgreSQL. No Compose local são dois containers: um para usuários e outro hospedando os bancos de finanças e notificações, separados — nenhum serviço acessa a tabela do outro.
+
+## Documentação das APIs
+
+Cada serviço de negócio expõe sua documentação OpenAPI com Swagger UI. Com o sistema no ar:
+
+| Serviço | Swagger UI |
+| --- | --- |
+| User Service | http://localhost:8080/swagger-ui.html |
+| Finance Service | http://localhost:8082/swagger-ui.html |
+| Notification Service | http://localhost:8083/swagger-ui.html |
+
+Para chamar endpoints protegidos pela interface, faça login, copie o token e use o botão **Authorize** com o esquema bearer.
+
+Todos os serviços também expõem `GET /actuator/health` (apenas `health` e `info`, sem detalhes internos), que é o endpoint consultado por monitoramento e orquestradores para saber se o serviço está de pé.
 
 ## Decisões de arquitetura
 
@@ -64,17 +80,26 @@ Para um produto real, eu não começaria assim: um monolito modular seria mais s
 **Banco de dados por serviço.**
 Cada serviço tem seu próprio banco PostgreSQL e ninguém acessa a tabela do outro. O custo é não ter JOIN entre contextos nem transação distribuída; o ganho é autonomia para evoluir schema e escalar cada parte separadamente. A consistência entre serviços é eventual, via eventos.
 
-**Eventos idempotentes.**
-Cada evento publicado carrega um `eventId` único, e o Notification Service persiste esse ID com constraint de unicidade. Se o RabbitMQ reentregar a mesma mensagem — o que acontece em qualquer sistema real — o consumo duplicado é detectado e ignorado, em vez de gerar notificação repetida.
+**Eventos idempotentes, com retry e DLQ.**
+Cada evento publicado carrega um `eventId` único, e o Notification Service persiste esse ID com constraint de unicidade: se o RabbitMQ reentregar a mesma mensagem — o que acontece em qualquer sistema real — o consumo duplicado é detectado e ignorado, em vez de gerar notificação repetida. Se o processamento falhar, o consumidor tenta de novo com espera crescente (backoff) e, persistindo a falha, a mensagem vai para uma dead letter queue (`finflow.notifications.dlq`) em vez de sumir — fica guardada para inspeção e reprocessamento.
 
 **JWT validado em cada serviço.**
 O gateway apenas roteia; quem valida a assinatura e a expiração do token é cada serviço, com a mesma chave compartilhada via variável de ambiente. Assim, nenhum serviço confia cegamente no tráfego interno. Além disso, os endpoints nunca confiam só no ID da URL: toda operação confere se o recurso pertence ao usuário do token, o que evita acesso cruzado entre contas (IDOR).
+
+**Conta endurecida.**
+O e-mail da conta é imutável, e trocar a senha exige a senha atual — um token vazado ou um computador desbloqueado não vira tomada definitiva da conta. Ao trocar a senha, os tokens antigos são revogados no User Service por uma versão de token embutida no JWT. Limitação conhecida: Finance e Notification ainda aceitam um token antigo até ele expirar (no máximo 1 hora), porque não têm acesso à tabela de usuários; propagar a revogação por evento é o próximo passo natural. As rotas de login e cadastro também têm rate limiting por IP no gateway (10 requisições por minuto), respondendo `429` acima disso.
+
+**Logs rastreáveis entre serviços.**
+O gateway gera um correlation ID por requisição (`X-Correlation-Id`), propaga para o serviço de destino e devolve na resposta. Gateway e serviços de negócio imprimem esse ID em toda linha de log, então dá para seguir uma requisição atravessando o sistema inteiro — e quem reporta um problema pode citar o ID da resposta.
 
 **Segredos fora do repositório.**
 Nenhuma senha ou chave real vive no código. Tudo vem de variáveis de ambiente, o Compose falha rápido se alguma estiver faltando, e o repositório traz apenas um `.env.example` com valores fictícios óbvios.
 
 **Conta demo atrás de flag.**
 Os dados de demonstração são semeados por código, só quando `DEMO_SEED_ENABLED=true`, com datas calculadas na subida — o dashboard demo sempre mostra o mês atual. Nada de dado fictício em migration, que existiria em qualquer ambiente para sempre.
+
+**Listagens paginadas onde crescem.**
+Transações e notificações, que crescem sem limite, respondem paginadas (`?page=0&size=20`, com metadados de página). Categorias, cartões e metas são naturalmente poucos por usuário e continuam em lista simples — paginar tudo seria complexidade sem benefício.
 
 ## Testes e CI
 
@@ -84,7 +109,7 @@ A [CI no GitHub Actions](https://github.com/luan-brandao/Finflow/actions) roda a
 
 ## Stack
 
-- **Backend:** Java 21, Spring Boot 4.1.1, Spring Security + JWT (JJWT), Spring Cloud Gateway, Netflix Eureka, MapStruct, Lombok
+- **Backend:** Java 21, Spring Boot 4.1.1, Spring Security + JWT (JJWT), Spring Cloud Gateway, Netflix Eureka, Springdoc OpenAPI, Actuator, MapStruct, Lombok
 - **Dados e mensageria:** PostgreSQL 16, Flyway, RabbitMQ 3
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS, React Router
 - **Infraestrutura:** Docker e Docker Compose, Nginx, GitHub Actions
@@ -93,7 +118,7 @@ A [CI no GitHub Actions](https://github.com/luan-brandao/Finflow/actions) roda a
 
 ```text
 Finflow/
-├── api-gateway/            # Gateway de roteamento e CORS
+├── api-gateway/            # Gateway de roteamento, CORS e rate limiting
 ├── eureka-server/          # Service discovery
 ├── user-service/           # Identidade e autenticação
 ├── finance-service/        # Núcleo financeiro
@@ -105,11 +130,10 @@ Finflow/
 
 ## Próximos passos
 
-- Documentação interativa das APIs com Swagger/OpenAPI
-- Endurecimento da troca de e-mail e senha (senha atual obrigatória, confirmação e invalidação de tokens)
-- Redesenho visual do frontend
+- Redesenho visual do frontend e testes automatizados da interface
 - Deploy público com conta demo
-- Login com Google (OAuth 2.0) e recuperação de senha
+- Login com Google (OAuth 2.0), recuperação de senha e verificação por e-mail
+- Propagar a revogação de tokens para Finance e Notification
 
 ## Licença
 

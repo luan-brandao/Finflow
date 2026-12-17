@@ -1,144 +1,122 @@
 # Finflow — API Gateway
 
-O **API Gateway** é o ponto de entrada único (Single Entry Point) e unificado para todas as requisições externas direcionadas ao ecossistema do Finflow. Ele é responsável por centralizar, padronizar e rotear o tráfego externo para os respectivos microsserviços do backend, além de gerenciar de forma global as políticas de compartilhamento de recursos (CORS).
+Ponto de entrada único do Finflow: todas as chamadas do frontend chegam aqui, na porta `8081`, e são roteadas para o microsserviço certo. Além de rotear, o gateway concentra as políticas de borda — CORS, rate limiting nas rotas de autenticação e correlation ID para rastrear requisições entre serviços.
 
 ---
 
-## Responsabilidades e Objetivo
+## Responsabilidades
 
-O API Gateway executa as seguintes responsabilidades estruturais na plataforma:
-1. **Ponto Único de Entrada**: Centraliza todas as chamadas provenientes do Frontend React em um único endereço IP e porta, simplificando as requisições do cliente.
-2. **Roteamento Dinâmico**: Redireciona de forma transparente cada requisição HTTP para o microsserviço correspondente ao caminho acessado.
-3. **Balanceamento de Carga Automático (Load Balancing)**: Distribui as requisições entre múltiplas instâncias dos microsserviços integrando-se dinamicamente ao Discovery Server Eureka.
-4. **Resolução Global de CORS**: Intercepta requisições de origens cruzadas (provenientes de domínios diferentes da API) e injeta as regras de cabeçalho permitindo o consumo seguro pelo navegador.
+1. **Ponto único de entrada**: o cliente conhece um endereço só; a topologia interna fica escondida atrás dele.
+2. **Roteamento dinâmico**: cada caminho `/api/...` é encaminhado ao serviço dono daquele recurso.
+3. **Descoberta e balanceamento**: destinos são nomes lógicos (`lb://FINANCE-SERVICE`) resolvidos pelo Eureka, sem IP nem porta fixos na configuração.
+4. **CORS global**: origens permitidas configuráveis por ambiente.
+5. **Rate limiting**: login e cadastro limitados por IP, barrando força bruta antes de chegar ao User Service.
+6. **Correlation ID**: gera ou reaproveita o `X-Correlation-Id` de cada requisição e propaga para o serviço de destino.
 
 ---
 
-## Fluxo das Requisições na Arquitetura
-
-O fluxo completo de roteamento de ponta a ponta segue a ordem abaixo:
+## Fluxo de uma requisição
 
 ```text
-       Frontend (React)
-    (http://localhost:3000)
-              │
-              ▼ Requisição HTTP (ex: GET /api/transactions)
-       ┌──────────────┐
-       │ API GATEWAY  │ ◄─── (CORS resolvido globalmente)
-       └──────┬───────┘
-              │
-              │ Resolve o nome lógico "FINANCE-SERVICE"
-              ▼
-       ┌──────────────┐
-       │EUREKA SERVER │ (Cataloga IPs e portas dinâmicos das instâncias)
-       └──────┬───────┘
-              │
-              │ Encaminha para instância disponível (Load Balancing)
-              ▼
-       ┌──────────────┐
-       │ FINANCE-SERV │ (Executa validação local de JWT e lógica de negócio)
-       └──────────────┘
+Frontend (http://localhost:3000)
+        │  GET /api/transactions
+        ▼
+┌──────────────┐  CORS · rate limit (auth) · correlation ID
+│ API GATEWAY  │  resolve "FINANCE-SERVICE" no Eureka (lb://)
+└──────┬───────┘
+       ▼
+┌──────────────┐
+│ FINANCE-SERV │  valida o JWT localmente e executa a regra de negócio
+└──────────────┘
 ```
 
 ---
 
-## Rotas Mapeadas (Roteamento de Serviços)
+## Rotas
 
-O roteamento é configurado de maneira declarativa em propriedades no arquivo de configuração do gateway. Todas as rotas utilizam o prefixo lógico `/api/` e delegam o balanceamento de carga para o Eureka através do esquema de protocolo `lb://`.
+Roteamento declarativo em `application.properties`, tudo sob `/api/` e com destino `lb://` (load balancing via Eureka):
 
-| Identificador da Rota (`id`) | Caminho Predicado (`Path`) | Serviço de Destino | Load Balancing (`lb://`) | Objetivo |
-| :--- | :--- | :--- | :--- | :--- |
-| `user-service` | `/api/users/**` | `USER-SERVICE` | `Sim` | Rotas de consulta e manipulação de perfis de usuário |
-| `user-service-auth` | `/api/auth/**` | `USER-SERVICE` | `Sim` | Endpoints públicos de login, registro e tokens |
-| `finance-service` | `/api/categories/**` | `FINANCE-SERVICE` | `Sim` | Gestão de categorias de gastos |
-| `finance-service-transactions`| `/api/transactions/**`| `FINANCE-SERVICE` | `Sim` | Lançamento de despesas, receitas e aportes |
-| `finance-service-dashboard` | `/api/dashboard/**` | `FINANCE-SERVICE` | `Sim` | Relatórios consolidados e taxas de renda |
-| `finance-service-cards` | `/api/cards/**` | `FINANCE-SERVICE` | `Sim` | Cadastro e adiantamento de limites de cartões |
-| `finance-service-monthly-income`| `/api/monthly-income/**`| `FINANCE-SERVICE`| `Sim` | Definição de renda de referência mensal |
-| `finance-service-goals` | `/api/goals/**` | `FINANCE-SERVICE` | `Sim` | Cadastro e alteração de metas de poupança |
-| `notification-service` | `/api/notifications/**`| `NOTIFICATION-SERVICE`| `Sim` | Listagem, leitura e preferências de alertas |
+| Rota (`id`) | Caminho | Destino |
+| :--- | :--- | :--- |
+| `user-service` | `/api/users/**` | `USER-SERVICE` |
+| `user-service-auth` | `/api/auth/**` | `USER-SERVICE` |
+| `finance-service` | `/api/categories/**` | `FINANCE-SERVICE` |
+| `finance-service-transactions` | `/api/transactions/**` | `FINANCE-SERVICE` |
+| `finance-service-dashboard` | `/api/dashboard/**` | `FINANCE-SERVICE` |
+| `finance-service-cards` | `/api/cards/**` | `FINANCE-SERVICE` |
+| `finance-service-monthly-income` | `/api/monthly-income/**` | `FINANCE-SERVICE` |
+| `finance-service-goals` | `/api/goals/**` | `FINANCE-SERVICE` |
+| `notification-service` | `/api/notifications/**` | `NOTIFICATION-SERVICE` |
 
----
-
-## Integração com Eureka e Load Balancing (`lb://`)
-
-Diferente de gateways tradicionais que precisam mapear os IPs e portas fixos de cada microsserviço (ex: `http://192.168.1.50:8082`), o API Gateway do Finflow utiliza o Spring Cloud LoadBalancer:
-* **Mecanismo**: Ao receber a requisição, o gateway lê o protocolo especial `lb://` configurado na URI da rota (ex: `lb://FINANCE-SERVICE`).
-* **Consulta ao Eureka**: O gateway consulta o Eureka Server, localiza as instâncias saudáveis e ativas registradas sob o nome lógico correspondente (`FINANCE-SERVICE`) e repassa a requisição aplicando balanceamento de carga de forma dinâmica.
+`/api/cards/**` cobre também as faturas, que vivem em `/api/cards/{cardId}/invoices`.
 
 ---
 
-## Políticas de Segurança no Gateway
+## Eureka e load balancing (`lb://`)
 
-### ⚠️ Descentralização e Delegação de Autenticação JWT
-Uma decisão técnica importante na arquitetura do Finflow é a **descentralização da segurança**:
-* **O papel do Gateway**: O API Gateway **não** decodifica, valida ou expira tokens JWT, e **não** realiza autenticação ou autorização de rotas na sua própria camada. Ele foca estritamente no papel de proxy reverso e balanceador de carga.
-* **O papel dos Microsserviços**: A responsabilidade de decodificar e validar a integridade dos cabeçalhos `Authorization: Bearer <JWT_TOKEN>` é delegada de forma downstream para cada microsserviço final que recebe o tráfego roteado. Cada serviço de negócio possui seu próprio `JwtAuthenticationFilter` e regras de autorização via Spring Security.
+Nenhum endereço de serviço é fixo na configuração. Ao receber a requisição, o gateway lê o destino da rota (`lb://FINANCE-SERVICE`), consulta o catálogo do Eureka pelas instâncias registradas com aquele nome lógico e encaminha para uma delas com o Spring Cloud LoadBalancer. Subir uma segunda instância de um serviço não exige mudar configuração do gateway.
 
 ---
 
-## Configuração de CORS (Compartilhamento de Origem)
+## Segurança: o que o gateway faz e o que não faz
 
-Para permitir a comunicação do Frontend do Finflow de forma transparente, o API Gateway define globalmente o tratamento de **CORS (Cross-Origin Resource Sharing)** na classe Java `CorsConfig`:
+**O gateway não valida JWT.** Ele não decodifica token, não autentica e não autoriza rotas. Quem valida assinatura e expiração é cada microsserviço de negócio, com seu próprio filtro de segurança — assim nenhum serviço confia cegamente no tráfego interno, e chamar um serviço direto (sem passar pelo gateway) não pula a autenticação.
 
-```java
-// No CorsConfig.java:
-CorsConfiguration configuration = new CorsConfiguration();
-configuration.setAllowedOrigins(List.of("http://localhost:3000"));
-configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-configuration.setAllowedHeaders(List.of("*"));
-configuration.setAllowCredentials(true);
-```
+O que o gateway faz na borda:
 
-### Regras Globais Configuradas
-* **Origins Permitidas**: `http://localhost:3000` (URL oficial do ambiente local de desenvolvimento do React).
-* **Métodos Permitidos**: `GET`, `POST`, `PUT`, `DELETE` e `OPTIONS` (permitindo preflight requests).
-* **Cabeçalhos Permitidos**: Todos (`*`), viabilizando o envio do cabeçalho personalizado `Authorization` contendo o JWT do usuário.
-* **Credenciais**: Habilitado (`true`), viabilizando a transmissão segura de cookies ou cabeçalhos de autenticação de sessão.
+- **Rate limiting nas rotas de autenticação**: `POST /api/auth/login` e `POST /api/auth/register` aceitam até **10 requisições por IP por minuto** (configurável). Acima disso, responde `429 Too Many Requests` com `Retry-After`, sem deixar a requisição chegar ao User Service. É a defesa contra força bruta de senha e cadastro em massa.
+  - *Limitação conhecida*: a contagem é em memória, por instância do gateway. Com uma instância (o deploy planejado) funciona; com várias réplicas, cada uma contaria separado e o próximo passo seria um contador compartilhado (ex.: Redis).
+- **CORS**: origens permitidas vêm da variável `CORS_ALLOWED_ORIGINS` (separadas por vírgula; padrão local `http://localhost:3000`). Métodos `GET`, `POST`, `PUT`, `DELETE` e `OPTIONS`, cabeçalhos liberados para o `Authorization` passar, credenciais habilitadas. Origem fora da lista é bloqueada pelo navegador — comportamento esperado, não bug.
+- **Correlation ID**: se a requisição traz `X-Correlation-Id`, ele é reaproveitado; senão, o gateway gera um UUID. O ID é injetado na requisição encaminhada, devolvido no cabeçalho da resposta e impresso em toda linha de log do gateway e dos serviços de negócio — dá para seguir uma chamada atravessando o sistema inteiro.
 
 ---
 
-## Tecnologias Utilizadas
+## Tecnologias
 
-* **Java 21**: Versão da linguagem de programação.
-* **Spring Boot 4.1.1**: Framework base do serviço.
-* **Spring Cloud Starter Gateway Server WebMVC**: Versão do gateway configurada sob Tomcat/Servlet tradicional (WebMVC), simplificando a compatibilidade de desenvolvimento com APIs web.
-* **Spring Cloud Netflix Eureka Client**: Integração nativa para busca síncrona de catálogos de microsserviços.
-* **Maven**: Gerenciamento de ciclo de vida e compilação de artefatos.
+- **Java 21** e **Spring Boot 4.1.1**
+- **Spring Cloud Gateway Server WebMVC** (sobre Tomcat/Servlet, não WebFlux)
+- **Spring Cloud Netflix Eureka Client** + LoadBalancer
+- **Spring Boot Actuator** (health check)
+- **Maven** (wrapper incluído)
 
 ---
 
-## Configurações do Gateway (`application.properties`)
+## Configuração
 
-| Propriedade Spring | Utilidade do Parâmetro |
+| Propriedade / variável | Propósito |
 | :--- | :--- |
-| `server.port=8081` | Porta HTTP na qual o Gateway atende todas as requisições externas do Frontend |
-| `spring.cloud.gateway.server.webmvc.routes` | Array declarativo que especifica identificadores, padrões de caminhos e destinos das rotas |
-| `eureka.client.service-url.defaultZone` | Endereço URL de comunicação para obter o catálogo do Eureka Server |
+| `server.port=8081` | Porta de entrada do gateway |
+| `spring.cloud.gateway.server.webmvc.routes` | Rotas declarativas (caminho → `lb://SERVIÇO`) |
+| `eureka.client.service-url.defaultZone` | Endereço do Eureka Server |
+| `CORS_ALLOWED_ORIGINS` | Origens CORS permitidas, separadas por vírgula |
+| `finflow.rate-limit.auth.max-requests` | Tentativas de auth por IP na janela (padrão `10`) |
+| `finflow.rate-limit.auth.window-seconds` | Janela do rate limiting em segundos (padrão `60`) |
+
+Health check em `GET /actuator/health` (apenas `health` e `info` expostos).
 
 ---
 
-## Empacotamento Docker
+## Docker
 
-O API Gateway é construído e disponibilizado sob as seguintes especificações do **Dockerfile**:
-* **Processo**: Compilação via múltiplos estágios Maven com JDK 21 (`maven:3.9-eclipse-temurin-21`) gerando o arquivo executável enxuto `app.jar` livre de dependências adicionais desnecessárias.
-* **Runtime**: Executa sobre uma JRE limpa do Eclipse Temurin (`eclipse-temurin:21-jre`).
-* **Porta exposta**: `8081`.
+Build em múltiplos estágios: Maven com JDK 21 compila e empacota o `.jar` (sem rodar testes); a imagem final é só a JRE (`eclipse-temurin:21-jre`) com o artefato, expondo a porta `8081`.
 
 ---
 
-## Estrutura do Projeto
+## Estrutura do projeto
 
 ```text
 api-gateway/
 ├── Dockerfile
 ├── pom.xml
 └── src/
-    └── main/
-        ├── java/com/finflow/apigateway/
-        │   ├── ApiGatewayApplication.java     # Inicialização Spring Boot
-        │   └── config/
-        │       └── CorsConfig.java             # Injeção de bean global CorsFilter
-        └── resources/
-            └── application.properties          # Propriedades de roteamento WebMVC e Eureka
+    ├── main/
+    │   ├── java/com/finflow/apigateway/
+    │   │   ├── ApiGatewayApplication.java
+    │   │   └── config/
+    │   │       ├── CorsConfig.java            # CORS global por ambiente
+    │   │       ├── AuthRateLimitFilter.java   # Rate limiting de login/cadastro
+    │   │       └── CorrelationIdFilter.java   # X-Correlation-Id ponta a ponta
+    │   └── resources/
+    │       └── application.properties         # Rotas, Eureka, limites
+    └── test/                                  # Teste de contexto
 ```

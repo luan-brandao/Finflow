@@ -1,87 +1,89 @@
 # Finflow — Finance Service
 
-O **Finance Service** é o microsserviço central do Finflow, responsável pelo processamento de todas as regras de negócios financeiras do sistema. Ele gerencia as receitas, despesas, cartões de crédito, faturas, limites, orçamentos categorizados e metas de poupança, além de consolidar o dashboard financeiro em tempo real e disparar eventos assíncronos de controle.
+Núcleo financeiro do Finflow: transações, categorias e orçamentos, cartões de crédito e faturas, metas de poupança, renda mensal de referência e o dashboard consolidado. Também é quem publica os eventos de negócio que viram notificações.
 
 ---
 
 ## Responsabilidades
 
-Este serviço encapsula e executa as seguintes responsabilidades:
-1. **Controle de Transações**: Registro, edição e exclusão de receitas e despesas com categorização automática.
-2. **Ciclo de Cartões de Crédito**: Gestão de limites de crédito, controle de limites utilizados, pagamentos antecipados e fechamento de faturas.
-3. **Gestão de Metas de Poupança (Goals)**: Criação de metas financeiras com acompanhamento do progresso de acumulação via aportes vinculados.
-4. **Planejamento Orçamentário**: Monitoramento de limites de orçamento por categoria (Budgets) e disparos de alertas de limite.
-5. **Dashboard Consolidado**: Cálculo e agregação de dados financeiros dinâmicos (como renda mensal, valor disponível e taxas de comprometimento de renda).
-6. **Agendamento de Varreduras (Schedulers)**: Verificação automática diária de faturas vencendo/atrasadas e metas próximas de prazos.
+1. **Transações**: registro, edição e exclusão de receitas e despesas categorizadas.
+2. **Cartões e faturas**: limites, limite utilizado, pagamentos antecipados, fechamento e pagamento de faturas.
+3. **Metas de poupança**: progresso via aportes vinculados, com eventos ao atingir o objetivo.
+4. **Orçamentos por categoria**: limites mensais de gasto e alertas ao se aproximar ou estourar o teto.
+5. **Dashboard**: consolidação de receitas, despesas, saldo, valor disponível e comprometimento de renda no período.
+6. **Schedulers**: varredura diária de faturas e prazos de metas, disparando eventos.
+7. **Conta demo**: com `DEMO_SEED_ENABLED=true`, semeia categorias, cartão, renda, metas e transações de exemplo com datas do mês atual, de forma idempotente.
 
 ---
 
-## Principais Funcionalidades
+## Principais funcionalidades
 
 ### Categorias
-* **Categorias Padrão e Customizadas**: Suporta categorias em nível global (disponibilizadas pelo sistema para todos, com `userId = null`) e categorias criadas pelo próprio usuário para seu controle particular.
-* **Unicidade e Validações**: Validações de duplicidade para impedir que um usuário crie categorias com nomes idênticos sob seu escopo.
+
+- Categorias globais do sistema (`userId = null`) e categorias próprias do usuário.
+- Unicidade de nome dentro do escopo de cada usuário.
 
 ### Transações
-* **Tipos de Lançamento**: Registro de transações divididas estritamente entre `INCOME` (Receitas) e `EXPENSE` (Despesas).
-* **Vínculo Multirrecursos**: Uma transação pode ser vinculada diretamente a uma Categoria (obrigatório), a um Cartão de Crédito (despesa no crédito) ou a uma Meta de Poupança (aporte de poupança).
+
+- Tipos `INCOME` (receita) e `EXPENSE` (despesa), valores em `BigDecimal`.
+- Vínculos opcionais: categoria (obrigatória), cartão de crédito (despesa no crédito) e meta (aporte de poupança).
+- Listagem **paginada** (`?page=0&size=20`, ordenada por data decrescente), com metadados de página na resposta.
+- Criar, editar ou excluir uma transação ajusta os efeitos colaterais: limite do cartão e saldo da meta são recalculados.
 
 ### Metas (Goals)
-* **Progressão Automatizada**: Sempre que um aporte (`INCOME` vinculado a uma meta) é criado, o valor atual acumulado da meta (`currentAmount`) é atualizado.
-* **Segurança de Exclusão**: Quando uma transação de aporte vinculada a uma meta é excluída, o valor correspondente é subtraído de forma automática de `currentAmount`.
-* **Disparo de Conquistas**: Se a meta atinge ou ultrapassa o valor objetivo (`targetAmount`), o sistema dispara de forma imediata um evento de conquista (`GOAL_REACHED` ou `GOAL_REACHED_EARLY`).
 
-### Cartões de Crédito e Faturas
-* **Limite Dinâmico**: Ao lançar despesas de cartão, o limite disponível é reduzido. O pagamento da fatura ou adiantamento de limites recompõe o limite do cartão.
-* **Gerenciamento de Faturas**: Sistema automatizado de geração, fechamento e controle de faturas, com estados divididos entre `OPEN` (Aberta), `CLOSED` (Fechada) e `PAID` (Paga).
+- Aporte (`INCOME` vinculado à meta) soma em `currentAmount`; excluir o aporte subtrai.
+- Ao atingir ou passar `targetAmount`, publica evento de conquista (`GOAL_REACHED` ou `GOAL_REACHED_EARLY`).
+- Resgates e exclusões que deixariam o saldo negativo são recusados.
 
-### Dashboard Financeiro (Cálculos de Consolidação)
-Os valores consolidados exibidos na interface principal do usuário são calculados de forma dinâmica:
-* **Consolidação Básica**: Soma total de `INCOME` (Receitas), soma total de `EXPENSE` (Despesas) e diferença líquida (`Balance`) dentro do período selecionado.
-* **Renda Mensal de Referência**: Registro da receita esperada cadastrada para o mês (`MonthlyIncome`), servindo como base de projeção.
-* **Valor Disponível (`availableValue`)**: Calculado como:
-  $$\text{Valor Disponível} = \text{Renda Mensal} + \text{Total de Receitas no Período} - \text{Total de Despesas no Período}$$
-* **Comprometimento de Renda (`committedPercentage`)**: Razão percentual de despesas contra a renda mensal esperada.
-* **⚠️ Regra Antiduplicidade de Metas (Isolamento de Poupança)**:
-  Para evitar que o dinheiro guardado para uma meta infle artificialmente o saldo livre e o dashboard geral de despesas e receitas diárias:
-  * *Quando o usuário visualiza o Dashboard consolidado principal (filtro de meta ausente)*, **todas as transações vinculadas a metas (`goalId != null`) são filtradas e removidas dos cálculos gerais**. Isso garante que o capital guardado para conquistas futuras seja protegido visualmente e contabilizado apenas no escopo de suas respectivas metas.
+### Cartões de crédito e faturas
 
----
+- Despesa no cartão consome limite; pagamento de fatura e pagamento antecipado liberam.
+- Faturas mensais com estados `OPEN`, `CLOSED` e `PAID`, dia de vencimento próprio por cartão.
 
-## Regras de Negócio Implementadas
+### Dashboard
 
-* **Garantia de Propriedade (Ownership)**: Toda transação, categoria customizada, cartão, fatura ou meta pertence estritamente a um `userId`. O sistema bloqueia modificações e visualizações por outros usuários através de verificações em nível de serviço.
-* **Verificação de Limite de Saque de Metas**: O sistema impede que o usuário faça resgates ou exclua aportes de uma meta se o valor acumulado dela for menor do que o montante da retirada.
-* **Regras de Envio de Faturas (Notificações por Ciclo)**: O sistema de agendamento monitora faturas fechadas diariamente e dispara notificações importantes via mensageria:
-  * Faltando exatamente **7 dias** para o vencimento -> Alerta `INVOICE_REMINDER_7_DAYS`.
-  * No **dia exato** do vencimento -> Alerta `INVOICE_REMINDER_DUE_DAY`.
-  * Vencimento ultrapassado sem pagamento -> Marca a fatura como atrasada e dispara alerta `INVOICE_OVERDUE`.
-* **Regras de Prazos de Metas**: Notificações automáticas disparadas em caso de metas não cumpridas faltando 7 dias para o prazo (`GOAL_DEADLINE_7_DAYS`) ou quando o prazo termina sem atingir o objetivo (`GOAL_DEADLINE_PASSED`).
+Calculado na hora, a partir das transações do período:
+
+- Totais de receitas e despesas e saldo do período.
+- **Renda mensal de referência** (`MonthlyIncome`): valor esperado do mês, base das projeções.
+- **Valor disponível**: renda mensal + receitas do período − despesas do período.
+- **Comprometimento de renda**: percentual das despesas sobre a renda mensal.
+- **Isolamento de poupança**: transações vinculadas a metas (`goalId != null`) ficam fora dos cálculos gerais do dashboard. O dinheiro guardado para uma meta não infla o saldo livre nem distorce as despesas do dia a dia; ele aparece só no escopo da meta.
 
 ---
 
-## Segurança e Isolamento de Dados
+## Regras de negócio
 
-A segurança do **Finance Service** é do tipo stateless integrada ao Spring Security:
-1. **Identificação Segura via JWT**: O microsserviço lê o cabeçalho `Authorization: Bearer <JWT_TOKEN>`, decodifica o token usando a chave secreta simétrica base64 compartilhada e extrai o subject (UUID do Usuário) injetando-o no `SecurityContextHolder`.
-2. **Validação de Propriedade em Endpoints Privados**:
-   Cada operação sobre recursos específicos valida se o proprietário real do registro no banco de dados corresponde ao usuário autenticado antes de executar qualquer ação de consulta, edição ou exclusão.
-   * *Exemplo prático de fluxo de verificação:*
-     ```java
-     // Na camada Service:
-     Goal goal = goalRepository.findById(id)
-             .orElseThrow(() -> new ResourceNotFoundException("Meta não encontrada."));
-     if (!goal.getUserId().equals(authenticatedUserId)) {
-         throw new AccessDeniedException("Você não tem acesso a esta meta.");
-     }
-     ```
-   Isso mitiga vulnerabilidades de ID de recursos inseguros (IDOR), garantindo que um usuário autenticado não consiga acessar os dados de outros usuários simplesmente enviando um UUID aleatório de cartão, meta ou transação nas requisições `GET /api/cards/{id}`, `PUT /api/cards/{id}` ou `DELETE /api/cards/{id}`.
+- **Propriedade (ownership)**: transação, categoria própria, cartão, fatura e meta pertencem a um `userId`. Toda leitura ou escrita confere o dono antes de executar.
+- **Alertas de fatura** (scheduler diário): 7 dias antes do vencimento (`INVOICE_REMINDER_7_DAYS`), no dia (`INVOICE_REMINDER_DUE_DAY`) e vencida sem pagamento (`INVOICE_OVERDUE`, marcando a fatura como atrasada).
+- **Alertas de meta**: prazo faltando 7 dias (`GOAL_DEADLINE_7_DAYS`), prazo encerrado sem atingir (`GOAL_DEADLINE_PASSED`), mês sem aportes (`GOAL_NO_ACTIVITY`) e conquista (`GOAL_REACHED`/`GOAL_REACHED_EARLY`).
+- **Alertas de orçamento**: ao cruzar 80% e 100% do teto da categoria (`BUDGET_PERCENT_80`, `BUDGET_PERCENT_100`, `BUDGET_EXCEEDED`).
+- Flags de controle (`reachedNotified`, `deadlineNotified`, `overdueNotified`) evitam disparar o mesmo alerta duas vezes.
 
 ---
 
-## Modelo de Dados e Entidades JPA
+## Segurança e isolamento de dados
 
-As tabelas de persistência relacional do PostgreSQL mapeadas por entidades no microsserviço são as seguintes:
+Stateless, integrado ao Spring Security:
+
+1. **JWT validado no serviço**: o filtro lê `Authorization: Bearer <JWT>`, valida assinatura e expiração com a chave compartilhada (variável de ambiente) e coloca o UUID do usuário no `SecurityContextHolder`. O gateway não valida token; cada serviço valida o seu.
+2. **Propriedade conferida em cada operação**: o ID da URL nunca é suficiente.
+
+   ```java
+   Goal goal = goalRepository.findById(id)
+           .orElseThrow(() -> new ResourceNotFoundException("Meta não encontrada."));
+   if (!goal.getUserId().equals(authenticatedUserId)) {
+       throw new AccessDeniedException("Você não tem acesso a esta meta.");
+   }
+   ```
+
+   Isso fecha o acesso cruzado entre contas (IDOR): adivinhar o UUID de um cartão ou meta alheio não dá acesso a ele.
+3. O ID do usuário autenticado é obtido por um componente único (`AuthenticatedUserProvider`), em vez de cada service repetir a leitura do contexto de segurança.
+
+---
+
+## Modelo de dados
 
 ```text
   ┌──────────────┐          ┌──────────────┐          ┌──────────────┐
@@ -94,123 +96,128 @@ As tabelas de persistência relacional do PostgreSQL mapeadas por entidades no m
                             └──────────────┘          └──────────────┘
 ```
 
-1. **Category**: Armazena as categorias de transações. Possui o campo `userId` (nulo para categorias globais do sistema) e `name` (tamanho limite de 50 caracteres).
-2. **Transaction**: Registra cada movimentação financeira. Possui `description`, `amount` (BigDecimal com precisão de duas casas decimais), `type` (INCOME/EXPENSE), `date` (LocalDate), e relacionamentos opcionais com `cardId` e `goalId`.
-3. **Goal**: Representa as metas de poupança. Possui `title`, `targetAmount`, `currentAmount`, `targetDate`, `status` (ACTIVE/COMPLETED) e flags de controle de alertas disparados (`reachedNotified`, `deadlineNotified`).
-4. **Card**: Cadastro de cartões de crédito. Armazena o limite de crédito (`creditLimit`), dia de vencimento (`dueDay`) e limite utilizado (`used`).
-5. **CardInvoice**: Faturas vinculadas aos cartões. Registra o período (`year`, `month`), valor consolidado da fatura (`amount`), dia limite para pagamento (`dueDate`) e estado atual (`OPEN`, `CLOSED`, `PAID`).
-6. **CategoryBudget**: Define limites mensais de gastos por categoria específica.
-7. **MonthlyIncome**: Armazena a renda de referência informada pelo usuário para cada mês/ano de orçamento.
+- **Category**: `userId` nulo nas globais; `name` até 50 caracteres.
+- **Transaction**: `description`, `amount` (`BigDecimal`, 2 casas), `type`, `date`, vínculos opcionais `cardId` e `goalId`.
+- **Goal**: `title`, `targetAmount`, `currentAmount`, `targetDate`, `status` (`ACTIVE`/`COMPLETED`) e flags de alerta.
+- **Card**: `creditLimit`, `dueDay`, limite utilizado e valor antecipado.
+- **CardInvoice**: `year`, `month`, `amount`, `dueDate`, estado (`OPEN`/`CLOSED`/`PAID`).
+- **CategoryBudget**: teto mensal de gasto por categoria.
+- **MonthlyIncome**: renda de referência por mês/ano.
+
+### Migrations (Flyway)
+
+Schema versionado em SQL, Hibernate em `validate`.
+
+- `V1` categorias · `V2` transações · `V3` renda mensal e cartões · `V4` metas · `V5` faturas
+- `V6` dia de vencimento no cartão · `V7` pagamento antecipado · `V8` flag de fatura atrasada notificada
+- `V9` flags de notificação de metas · `V10` orçamentos por categoria · `V11` status da meta
 
 ---
 
-## Banco de Dados e Migrations (PostgreSQL)
+## Endpoints
 
-O banco de dados do microsserviço utiliza o **Flyway** para orquestrar as migrations de dados e manter a consistência com o Hibernate JPA em tempo de execução:
+Documentação interativa completa no Swagger UI: `http://localhost:8082/swagger-ui.html` (botão **Authorize** com o token bearer). Health check em `GET /actuator/health`. Todas as rotas abaixo exigem JWT.
 
-### Histórico de Migrations (`db/migration`)
-* **`V1__create_categories_table.sql`**: Cria a tabela básica de categorias de gastos.
-* **`V2__create_transactions_table.sql`**: Cria a tabela de transações contendo constraints de foreign keys com categorias.
-* **`V3__create_monthly_income_and_cards.sql`**: Cria as tabelas de controle de renda mensal e cadastro de cartões de crédito.
-* **`V4__create_goals_table.sql`**: Cria a estrutura para persistência de metas de poupança.
-* **`V5__create_card_invoices_table.sql`**: Provisiona a tabela de controle de faturas mensais por cartão de crédito.
-* **`V6__add_due_day_to_cards.sql`**: Adiciona a coluna de controle do dia de vencimento de faturas à tabela de cartões.
-* **`V7__add_prepaid_amount_to_cards.sql`**: Adiciona coluna para controle de pagamentos antecipados que liberam limite.
-* **`V8__add_overdue_notified_to_invoices.sql`**: Adiciona flag booleana de controle para evitar disparos duplicados de faturas em atraso.
-* **`V9__add_notifications_control_to_goals.sql`**: Adiciona flags de controle para evitar notificações repetitivas de metas atingidas ou expiradas.
-* **`V10__add_category_budgets_table.sql`**: Cria a tabela e constraints de controle de planejamento de teto de gastos (`category_budgets`).
-* **`V11__add_status_to_goals.sql`**: Adiciona a coluna de estado da meta para controle de metas ativas e concluídas.
+### Categorias (`/api/categories`)
 
----
+- `POST /api/categories` — cria categoria própria
+- `GET /api/categories` — globais + próprias
+- `GET /api/categories/{id}` · `PUT /api/categories/{id}` · `DELETE /api/categories/{id}`
 
-## Principais Endpoints
+### Transações (`/api/transactions`)
 
-### 1. Categorias (`/api/categories`)
-* `POST /api/categories`: Cria nova categoria customizada para o usuário autenticado.
-* `GET /api/categories`: Retorna todas as categorias disponíveis para o usuário (as categorias globais + suas categorias customizadas).
-* `DELETE /api/categories/{id}`: Exclui uma categoria pertencente ao usuário.
+- `POST /api/transactions` — registra (ajusta cartão/meta se vinculada)
+- `GET /api/transactions?page=0&size=20` — listagem paginada, data decrescente
+- `GET /api/transactions/{id}` · `PUT /api/transactions/{id}` · `DELETE /api/transactions/{id}` (reverte efeitos em cartão/meta)
 
-### 2. Transações (`/api/transactions`)
-* `POST /api/transactions`: Registra nova transação (atualiza limites de cartões ou saldos de metas de forma automática caso vinculada).
-* `GET /api/transactions`: Lista transações filtradas do usuário logado por período e parâmetros.
-* `DELETE /api/transactions/{id}`: Remove um lançamento e reverte seus efeitos financeiros sobre cartões ou metas.
+### Metas (`/api/goals`)
 
-### 3. Metas de Poupança (`/api/goals`)
-* `POST /api/goals`: Registra nova meta.
-* `GET /api/goals`: Lista todas as metas ativas do usuário.
-* `PUT /api/goals/{id}`: Atualiza parâmetros de uma meta cadastrada.
+- `POST /api/goals` · `GET /api/goals` · `GET /api/goals/{id}` · `PUT /api/goals/{id}` · `DELETE /api/goals/{id}`
 
-### 4. Cartões de Crédito (`/api/cards`)
-* `POST /api/cards`: Cria novo cartão com limite definido.
-* `GET /api/cards`: Lista todos os cartões cadastrados pelo usuário autenticado.
+### Cartões (`/api/cards`)
 
-### 5. Faturas de Cartão (`/api/card-invoices`)
-* `GET /api/card-invoices`: Consulta faturas abertas/fechadas.
-* `POST /api/card-invoices/{id}/pay`: Efetua o pagamento de uma fatura fechada, liberando o limite de crédito consumido do cartão.
+- `POST /api/cards` · `GET /api/cards` · `GET /api/cards/{id}` · `PUT /api/cards/{id}` · `DELETE /api/cards/{id}`
+- `POST /api/cards/{id}/pay-advance` — pagamento antecipado, libera limite
 
-### 6. Dashboard (`/api/dashboard`)
-* `GET /api/dashboard`: Retorna o relatório consolidado de receitas, despesas, top despesas e dados de cartões para o período de datas especificado via query params (`?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD`).
+### Faturas (`/api/cards/{cardId}/invoices`)
+
+- `GET /api/cards/{cardId}/invoices` — faturas do cartão
+- `POST /api/cards/{cardId}/invoices/close` — fecha a fatura do ciclo
+- `POST /api/cards/{cardId}/invoices/{invoiceId}/pay` — paga a fatura e libera o limite
+
+### Renda mensal (`/api/monthly-income`)
+
+- `PUT /api/monthly-income` — define a renda de referência do mês
+- `GET /api/monthly-income` · `GET /api/monthly-income/{year}/{month}` · `GET /api/monthly-income/history`
+- `DELETE /api/monthly-income/{year}/{month}`
+
+### Dashboard (`/api/dashboard`)
+
+- `GET /api/dashboard?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` — consolidado do período: receitas, despesas, saldo, valor disponível, comprometimento, principais despesas e cartões.
 
 ---
 
-## Configurações do Microsserviço
+## Eventos publicados (RabbitMQ)
 
-| Variável de Ambiente | Propriedade Spring | Utilidade do Parâmetro |
+Este serviço é o **produtor** dos eventos de negócio. Publica na exchange topic `finflow.finance.exchange`, com routing keys concretas por tipo de evento; quem consome é o Notification Service, com binding `finance.#`.
+
+Cada evento carrega um `eventId` único — é o que permite ao consumidor detectar reentrega e ignorar duplicado (idempotência).
+
+| Eventos | Routing key | Origem |
 | :--- | :--- | :--- |
-| `JWT_SECRET` | `jwt.secret` | Segredo simétrico em formato base64 para validação stateless das requisições REST |
-| `server.port` | `server.port` | Porta HTTP padrão onde o microsserviço de finanças responde (porta: `8082`) |
-| `SPRING_DATASOURCE_URL` | `spring.datasource.url` | Endereço JDBC de conexão com a base PostgreSQL dedicada do serviço |
-| `SPRING_DATASOURCE_USERNAME`| `spring.datasource.username`| Usuário cadastrado para autenticação no PostgreSQL |
-| `SPRING_DATASOURCE_PASSWORD`| `spring.datasource.password`| Senha cadastrada para autenticação no PostgreSQL |
-| `eureka.client.service-url.defaultZone` | `eureka.client...` | Endereço HTTP para comunicação com o Discovery Server Eureka |
+| `INVOICE_CLOSED` | `finance.invoice.closed` | Fechamento de fatura |
+| `INVOICE_REMINDER_7_DAYS`, `INVOICE_REMINDER_DUE_DAY` | `finance.invoice.reminder` | Scheduler diário |
+| `INVOICE_OVERDUE` | `finance.invoice.overdue` | Scheduler diário |
+| `GOAL_REACHED`, `GOAL_REACHED_EARLY` | `finance.goal.reached` / `finance.goal.reached.early` | Aporte que completa a meta |
+| `GOAL_DEADLINE_7_DAYS` | `finance.goal.deadline.reminder` | Scheduler |
+| `GOAL_DEADLINE_PASSED` | `finance.goal.deadline.passed` | Scheduler |
+| `GOAL_NO_ACTIVITY` | `finance.goal.no_activity` | Scheduler (dia 25) |
+| `BUDGET_PERCENT_80`, `BUDGET_PERCENT_100`, `BUDGET_EXCEEDED` | `finance.budget.threshold` | Lançamento que cruza o teto |
 
-*Nota: Em ambientes de desenvolvimento locais ou de avaliação rápida por terceiros, credenciais padrão amigáveis podem estar configuradas. Todas essas chaves locais de demonstração são fictícias e não possuem relação com ambientes produtivos, onde devem ser gerenciadas via ferramentas externas robustas de gerenciamento de secrets.*
-
----
-
-## Integrações e Comunicação Orientada a Eventos (RabbitMQ)
-
-O **Finance Service** interage de forma dinâmica com o restante do ecossistema do Finflow através de:
-
-1. **API Gateway**: Roteamento externo HTTP unificado para a porta `8082`.
-2. **Eureka Server**: Registro automático e anúncio de disponibilidade na rede interna.
-3. **RabbitMQ (Mensageria Assíncrona)**:
-   O microsserviço de finanças atua como um **Producer** de eventos de mensageria assíncrona de alta performance:
-   * **Exchange Configurada**: `finflow.finance.exchange` (do tipo **Topic**).
-   * **Routing Key Pattern**: `finance.#` (usado para publicar mensagens na fila de notificações).
-   * **Eventos Publicados**:
-     * `INVOICE_REMINDER_7_DAYS` / `INVOICE_REMINDER_DUE_DAY` (na routing key `finance.invoice.reminder`): Lançados por schedulers automáticos para alertar faturas próximas de vencer.
-     * `INVOICE_OVERDUE` (na routing key `finance.invoice.overdue`): Lançado no atraso do vencimento.
-     * `GOAL_REACHED` / `GOAL_REACHED_EARLY` (na routing key `finance.goal.reached`): Lançados ao atingir a meta.
-     * `BUDGET_EXCEEDED` / `BUDGET_PERCENT_80` (na routing key `finance.budget.threshold`): Lançados se o limite teto de gastos de categorias for ultrapassado ou atingir 80%.
+Se a publicação falhar, o erro é registrado em log com o `eventId`. Do lado do consumidor há retry com backoff e dead letter queue — mensagem que falha de vez não some, fica guardada para inspeção.
 
 ---
 
-## Schedulers e Tarefas Automáticas (`FinanceScheduler`)
+## Schedulers (`FinanceScheduler`)
 
-O serviço possui uma rotina automática diária ativada pela anotação `@Scheduled`:
-* **Frequência de Execução**: Diariamente, às **1:00 AM** (`cron = "0 0 1 * * *"`).
-* **Processos Executados**:
-  1. Varredura e fechamento de ciclos de faturas de cartões de crédito vencendo.
-  2. Envio automático de lembretes e alertas de faturas próximas, no dia exato do vencimento ou atrasadas.
-  3. Varredura de prazos de metas ativas para disparo de lembretes de expiração.
-  4. Varredura mensal (no dia 25 do mês) de metas ativas com **zero atividade** de novos aportes no mês corrente (`GOAL_NO_ACTIVITY`).
+Rotina diária às **1h** (`cron = "0 0 1 * * *"`):
+
+1. Fechamento de ciclos de fatura e lembretes de vencimento (7 dias, dia, atraso).
+2. Varredura de prazos de metas (7 dias e prazo encerrado).
+3. No dia 25, metas ativas sem nenhum aporte no mês (`GOAL_NO_ACTIVITY`).
 
 ---
 
-## Empacotamento Docker
+## Configuração
 
-* **Imagem Base**: JRE baseada em eclipse-temurin JDK 21 (`eclipse-temurin:21-jre`).
-* **Processo**: Compilação via Multi-stage Build Maven isolado, copiando o arquivo compactado executável `app.jar` final para um contêiner limpo sem dependências excedentes.
-* **Porta exposta**: `8082`.
+Segredos vêm de variáveis de ambiente; nenhum valor real vive no repositório, e o Compose falha na subida nomeando a variável que faltar.
+
+| Variável | Propriedade | Propósito |
+| :--- | :--- | :--- |
+| `JWT_SECRET` | `jwt.secret` | Chave em Base64 para validar o JWT |
+| `SPRING_DATASOURCE_URL` | `spring.datasource.url` | JDBC do PostgreSQL de finanças |
+| `SPRING_DATASOURCE_USERNAME` | `spring.datasource.username` | Usuário do banco |
+| `SPRING_DATASOURCE_PASSWORD` | `spring.datasource.password` | Senha do banco |
+| `SPRING_RABBITMQ_HOST` / `SPRING_RABBITMQ_PORT` | `spring.rabbitmq.*` | Broker de eventos |
+| `DEMO_SEED_ENABLED` | `finflow.demo.seed.enabled` | Liga os dados demo semeados |
+| — | `server.port` | Porta HTTP do serviço (`8082`) |
+
+Logs incluem o correlation ID da requisição (`X-Correlation-Id`, gerado no gateway) em toda linha.
 
 ---
 
-## Suíte de Testes Automatizados
+## Docker
 
-* **Testes Unitários**: Testes robustos para as regras de negócio em services usando Mockito:
-  * `CardServiceTest`, `CardInvoiceServiceTest`, `DashboardServiceTest`, `TransactionServiceTest` e `GoalServiceTest`.
-* **Testes de Integração com Testcontainers**:
-  * **`FinanceRepositoryIntegrationTest.java`**: Validação de consultas em banco Postgres real contendo constraints físicas para cartões, categorias e metas.
-  * **`FinanceServiceIntegrationTest.java`**: Testes das regras integradas de criação e atualização de cartões de crédito e metas, cobrindo o ciclo de persistência e segurança de rotas de forma real.
-  * **`FinanceControllerIntegrationTest.java`**: Testes de ponta a ponta simulando requisições HTTP via MockMvc autenticadas programaticamente por tokens JWT contra o contêiner Docker temporário do PostgreSQL.
+Build em múltiplos estágios: Maven com JDK 21 compila e empacota o `.jar` (sem rodar testes); a imagem final é só a JRE (`eclipse-temurin:21-jre`) com o artefato, expondo a porta `8082`.
+
+---
+
+## Testes
+
+- **Unitários** (Mockito): `CardServiceTest`, `CardInvoiceServiceTest`, `DashboardServiceTest`, `TransactionServiceTest`, `GoalServiceTest` e demais services.
+- **Integração com Testcontainers** (PostgreSQL real em Docker):
+  - `FinanceRepositoryIntegrationTest`: consultas e constraints no banco real.
+  - `FinanceServiceIntegrationTest`: regras integradas de cartões e metas com persistência real.
+  - `FinanceControllerIntegrationTest`: HTTP via MockMvc com JWT contra o banco real.
+
+A suíte roda na CI a cada push na `main` e em todo pull request.

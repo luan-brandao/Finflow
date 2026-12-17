@@ -1,49 +1,46 @@
 # Finflow — User Service
 
-O **User Service** é um microsserviço essencial da plataforma Finflow, responsável pela segurança, gestão de identidade, controle de acessos (RBAC), cadastro de contas de usuários e fluxos de onboarding. Ele atua como o alicerce de identidade para os demais serviços da plataforma.
+Microsserviço de identidade do Finflow: cadastro de contas, autenticação, emissão de tokens JWT, perfis de acesso (`USER`/`ADMIN`) e estado de onboarding. É o único serviço que conhece senhas — os demais só validam o token.
 
 ---
 
 ## Responsabilidades
 
-O microsserviço é responsável pelas seguintes operações:
-1. **Gerenciamento de Contas**: Registro de novos usuários e manutenção de dados cadastrais.
-2. **Autenticação e Emissão de Identidade**: Login baseado em credenciais seguras e emissão de tokens JWT (JSON Web Tokens) assinados de forma stateless.
-3. **Controle de Acesso**: Definição de perfis de usuário (`USER`, `ADMIN`) para restrição de rotas e operações.
-4. **Fluxo de Onboarding**: Registro do estado de conclusão de introdução (`onboardingCompleted`) para personalização do primeiro acesso no frontend.
+1. **Gerenciamento de contas**: registro de novos usuários e manutenção dos dados cadastrais.
+2. **Autenticação**: login com e-mail e senha (hash BCrypt) e emissão de JWT assinado, stateless, com expiração de 1 hora.
+3. **Controle de acesso**: perfis `USER` e `ADMIN` restringindo rotas e operações.
+4. **Onboarding**: registro de conclusão do guia de boas-vindas (`onboardingCompleted`) para o frontend personalizar o primeiro acesso.
+5. **Conta demo**: quando `DEMO_SEED_ENABLED=true`, semeia na subida a conta pública de demonstração (`demo@finflow.dev`), de forma idempotente.
 
 ---
 
-## Principais Funcionalidades
+## Principais funcionalidades
 
-* **Registro de Usuários**: Cadastro público seguro com criptografia de senha e validação de formato de e-mail e tamanho do nome (limite de 20 caracteres).
-* **Autenticação JWT**: Geração de tokens JWT com expiração de 1 hora, contendo claims personalizadas como ID e Role.
-* **Busca e Atualização de Perfil**: Endpoints específicos para os usuários buscarem e editarem suas próprias informações cadastrais (`/me`) de forma isolada.
-* **Painel Administrativo (Roles)**: Operações avançadas exclusivas para administradores (`ADMIN`), incluindo listagem de usuários com paginação, busca individual por ID e exclusão de contas.
-* **Exclusão de Conta Self-Service**: Permissão para que o usuário logado exclua sua própria conta de forma autônoma.
-* **Onboarding Progressivo**: Endpoint específico para registrar a conclusão do guia de boas-vindas do usuário.
-
----
-
-## Tecnologias e Bibliotecas Utilizadas
-
-* **Java 21**: Versão da linguagem de programação adotada.
-* **Spring Boot 4.1.1**: Framework base para o desenvolvimento do serviço.
-* **Spring Security & BCrypt**: Camada robusta para proteção de endpoints e criptografia forte de senhas (via hash BCrypt).
-* **Spring Data JPA & Hibernate**: Camada de persistência relacional para comunicação orientada a objetos.
-* **PostgreSQL (Driver JDBC)**: Banco de dados relacional oficial de produção.
-* **Flyway**: Ferramenta de versionamento e execução automática de migrations do banco de dados.
-* **io.jsonwebtoken (JJWT 0.12.6)**: Biblioteca para assinatura, estruturação e decodificação segura de tokens JWT.
-* **MapStruct 1.5.5.Final**: Processador de anotações para mapeamento performático entre DTOs e entidades JPA em tempo de compilação.
-* **Lombok 1.18.42**: Biblioteca de produtividade para geração automática de getters, setters, construtores e builders.
-* **Spring Cloud Netflix Eureka Client**: Cliente de registro e descoberta automática de microsserviços.
-* **Maven**: Gerenciador oficial de compilação e dependências.
+- **Registro de usuários**: cadastro público com senha em hash BCrypt e validação de e-mail e nome.
+- **Autenticação JWT**: token com subject (UUID do usuário), claim `role` e claim `tv` (versão do token, usada na revogação).
+- **Perfil próprio (`/me`)**: buscar, atualizar e excluir a própria conta, sempre a partir do ID do token — nunca de um ID enviado pelo cliente.
+- **E-mail imutável e senha protegida**: o e-mail não pode ser alterado; atualizar o perfil exige a senha atual, e a nova senha é um campo separado e opcional.
+- **Revogação de tokens**: trocar a senha incrementa a versão do token no banco e invalida os tokens antigos neste serviço (ver limitação abaixo).
+- **Administração**: listagem paginada de usuários, busca por ID, edição de nome e exclusão, restritos a `ADMIN`. Admin não altera e-mail nem senha de ninguém.
 
 ---
 
-## Arquitetura e Estrutura de Pastas
+## Tecnologias
 
-O projeto adota o padrão de arquitetura em camadas tradicionais de microsserviços Spring, organizando suas responsabilidades da seguinte forma:
+- **Java 21** e **Spring Boot 4.1.1**
+- **Spring Security + BCrypt** para proteção de endpoints e hash de senhas
+- **Spring Data JPA/Hibernate** e **PostgreSQL 16**
+- **Flyway** para migrations versionadas
+- **JJWT 0.12.6** para assinatura e validação dos tokens
+- **Springdoc OpenAPI** (Swagger UI) e **Spring Boot Actuator** (health check)
+- **MapStruct 1.5.5.Final** para mapeamento DTO ↔ entidade em tempo de compilação
+- **Lombok 1.18.42**
+- **Spring Cloud Netflix Eureka Client** para registro e descoberta
+- **Maven** (wrapper incluído)
+
+---
+
+## Estrutura de pastas
 
 ```text
 user-service/
@@ -52,192 +49,164 @@ user-service/
 └── src/
     ├── main/
     │   ├── java/com/finflow/userservice/
-    │   │   ├── UserServiceApplication.java    # Classe de inicialização Spring Boot
-    │   │   ├── config/                        # Configurações de Segurança e PasswordEncoder
-    │   │   ├── controller/                    # Controladores REST públicos e privados
-    │   │   ├── exception/                     # Tratamento global de erros (@ControllerAdvice)
-    │   │   ├── mapper/                        # Mapeamentos automatizados com MapStruct
-    │   │   ├── model/                         # Entidades JPA (User) e Enums (Role)
-    │   │   ├── repository/                    # Interfaces de acesso ao banco (Spring Data JPA)
-    │   │   ├── security/                      # Filtro de interceptação de requisição JWT
-    │   │   ├── service/                       # Regras de negócio e geração de tokens
-    │   │   └── dto/                           # Objetos de Transferência de Dados (DTOs)
+    │   │   ├── UserServiceApplication.java    # Inicialização Spring Boot
+    │   │   ├── config/                        # Segurança, OpenAPI, correlation ID, seed demo
+    │   │   ├── controller/                    # Controladores REST
+    │   │   ├── exception/                     # Tratamento global de erros
+    │   │   ├── mapper/                        # Mapeamentos MapStruct
+    │   │   ├── model/                         # Entidade User e enum Role
+    │   │   ├── repository/                    # Spring Data JPA
+    │   │   ├── security/                      # Filtro JWT
+    │   │   ├── service/                       # Regras de negócio e tokens
+    │   │   └── dto/                           # DTOs de entrada e saída
     │   └── resources/
-    │       ├── application.properties         # Configurações globais e de produção
-    │       ├── application-test.properties    # Configurações específicas para ambiente de testes
-    │       └── db/migration/                  # Scripts SQL de controle de versão do banco
+    │       ├── application.properties
+    │       ├── application-test.properties
+    │       └── db/migration/                  # Migrations Flyway
     └── test/
-        └── java/com/finflow/userservice/      # Testes unitários, de integração e Testcontainers
+        └── java/com/finflow/userservice/      # Unitários e integração (Testcontainers)
 ```
-
 
 ---
 
-## Autenticação e Segurança
+## Autenticação e segurança
 
-### Fluxo de Validação de Identidade (Stateless)
-A autenticação do Finflow é do tipo **Stateless** (sem estado). O microsserviço de usuários não mantém sessões em memória.
+A autenticação é **stateless**: o serviço não mantém sessões em memória.
 
 ```text
-[Cliente] -> Envia Credenciais -> [AuthController]
-[AuthController] -> Autentica -> [JwtService] -> Retorna JWT assinado
-[Cliente] -> Próxima Requisição com Header "Authorization: Bearer <JWT_TOKEN>" -> [JwtAuthenticationFilter]
+[Cliente] -> credenciais -> [AuthController] -> [JwtService] -> JWT assinado
+[Cliente] -> Authorization: Bearer <JWT> -> [JwtAuthenticationFilter] -> SecurityContext
 ```
 
-1. **Geração do Token**: Após a validação das credenciais de e-mail e senha correspondentes ao hash BCrypt, o `JwtService` constrói o token:
-   * **Subject**: UUID do Usuário.
-   * **Claims**: Chave `"role"` contendo a Role do usuário (`USER` ou `ADMIN`).
-   * **Algoritmo de Assinatura**: HMAC-SHA256 (`HS256`) com chave simétrica configurada.
-   * **Expiração**: 1 Hora.
-2. **Interceptação por Filtro (`JwtAuthenticationFilter`)**: Em cada rota protegida, o filtro intercepta a requisição, extrai o token do cabeçalho `Authorization: Bearer <JWT_TOKEN>`, valida a assinatura com a chave secreta e injeta o objeto `UsernamePasswordAuthenticationToken` no `SecurityContextHolder` do Spring.
-3. **Isolamento de Dados**: Os endpoints privados que realizam ações do usuário logado (como busca do próprio perfil ou exclusão) utilizam **`Authentication.getName()`** para ler o ID do usuário diretamente do token JWT decodificado de forma segura. Isso garante que um usuário autenticado jamais consiga visualizar ou manipular dados pertencentes a outro UUID de usuário.
+1. **Geração do token**: após conferir e-mail e senha contra o hash BCrypt, o `JwtService` emite o token com:
+   - **Subject**: UUID do usuário
+   - **Claims**: `role` (`USER`/`ADMIN`) e `tv` (versão atual do token)
+   - **Assinatura**: HMAC-SHA256 (`HS256`) com chave simétrica vinda de variável de ambiente
+   - **Expiração**: 1 hora
+2. **Validação por filtro**: em cada rota protegida, o `JwtAuthenticationFilter` valida assinatura e expiração, confere se a claim `tv` bate com a versão gravada no banco e injeta a autenticação no `SecurityContextHolder`. Token de versão antiga é recusado com `401`.
+3. **Isolamento de dados**: endpoints do próprio usuário leem o ID do token (`Authentication.getName()`), nunca de parâmetro — um usuário não acessa nem altera dados de outro UUID.
+4. **Rate limiting**: login e cadastro são limitados por IP no API Gateway (10 requisições/minuto, `429` acima disso), antes de a requisição chegar aqui.
+
+**Limitação conhecida da revogação**: a conferência de `tv` acontece neste serviço, que tem a tabela de usuários. Finance e Notification validam apenas assinatura e expiração, então um token antigo continua aceito neles até expirar (no máximo 1 hora). Propagar a revogação por evento é o próximo passo natural.
 
 ---
 
-## Modelo de Dados e Entidades
+## Modelo de dados
 
-### Entidade `User`
-A tabela física é representada pela entidade JPA `User`, contendo as seguintes propriedades:
+Entidade `User` (tabela `users`):
 
-| Propriedade | Tipo Java | Coluna PostgreSQL | Detalhes |
+| Propriedade | Tipo Java | Coluna | Detalhes |
 | :--- | :--- | :--- | :--- |
-| `id` | `UUID` | `id` (PK) | Gerado automaticamente |
-| `name` | `String` | `name` | Máximo de 20 caracteres |
-| `email` | `String` | `email` (Unique) | Formato válido de e-mail |
-| `password` | `String` | `password` | Hash seguro BCrypt |
-| `role` | `Role` (Enum) | `role` | Valores restritos a `USER` ou `ADMIN` |
-| `onboardingCompleted` | `boolean` | `onboarding_completed` | Inicializado como `false` |
-| `created` | `LocalDateTime`| `created` | Data de criação automática (@CreationTimestamp) |
-| `updated` | `LocalDateTime`| `updated` | Data de atualização automática (@UpdateTimestamp) |
+| `id` | `UUID` | `id` (PK) | Gerado pela aplicação (`@PrePersist`) |
+| `name` | `String` | `name` | Nome de exibição |
+| `email` | `String` | `email` (unique) | Imutável após o cadastro |
+| `password` | `String` | `password` | Hash BCrypt, nunca exposto nas respostas |
+| `role` | `Role` | `role` | `USER` ou `ADMIN` |
+| `onboardingCompleted` | `boolean` | `onboarding_completed` | Começa `false` |
+| `tokenVersion` | `int` | `token_version` | Incrementado a cada troca de senha |
+| `created` | `LocalDateTime` | `created` | `@CreationTimestamp` |
+| `updated` | `LocalDateTime` | `updated` | `@UpdateTimestamp` |
+
+### Migrations (Flyway)
+
+Schema versionado em SQL, com Hibernate em `ddl-auto=validate` — o banco precisa bater com a entidade, nada é criado por mágica.
+
+- **`V1__create_users_table.sql`**: tabela `users`, PK em UUID, constraint única de e-mail (`uk_users_email`) e check de role (`chk_users_role`).
+- **`V2__add_onboarding_completed_to_users.sql`**: coluna `onboarding_completed`, padrão `FALSE`.
+- **`V3__add_token_version_to_users.sql`**: coluna `token_version`, padrão `0`, para revogação de tokens.
 
 ---
 
-## Banco de Dados e Migrations
+## Endpoints
 
-O serviço gerencia de maneira rigorosa a integridade do seu banco relacional usando **Flyway** integrado à validação do Hibernate (`spring.jpa.hibernate.ddl-auto=validate`).
-
-### Scripts de Migration (`db/migration`)
-As tabelas e colunas são provisionadas em ordem cronológica de migrações estruturadas em SQL padrão:
-* **`V1__create_users_table.sql`**: Cria a tabela básica `users`, definindo a chave primária `pk_users` baseada em UUID, a constraint única `uk_users_email` para impedir cadastros duplicados com o mesmo endereço de e-mail, e uma constraint de checagem de regras de role (`chk_users_role`) para restringir os valores inseridos aos tipos `ADMIN` e `USER`.
-* **`V2__add_onboarding_completed_to_users.sql`**: Altera a tabela adicionando a coluna de controle booleana `onboarding_completed`, inicializada com o valor padrão `FALSE` para todas as contas.
-
----
-
-## Principais Endpoints
+Documentação interativa completa no Swagger UI: `http://localhost:8080/swagger-ui.html` (botão **Authorize** com o token bearer para chamar rotas protegidas). Health check em `GET /actuator/health`.
 
 ### Autenticação (`/api/auth`)
 
-#### 1. Criar Nova Conta
-* **Método**: `POST`
-* **Rota**: `/api/auth/register`
-* **Autenticação**: Pública (Qualquer pessoa pode acessar)
-* **Corpo da Requisição (`UserRequestDTO`)**:
+**Criar conta** — `POST /api/auth/register` (público)
+
+```json
+{
+  "name": "Luan Brandão",
+  "email": "luan@finflow.com",
+  "password": "senha_segura_aqui"
+}
+```
+
+Resposta: `201 Created` com os dados do usuário, sem a senha.
+
+**Login** — `POST /api/auth/login` (público)
+
+```json
+{
+  "email": "luan@finflow.com",
+  "password": "senha_segura_aqui"
+}
+```
+
+Resposta: `200 OK` com `{ "token": "<JWT>", "type": "Bearer" }`.
+
+### Usuários (`/api/users`, requer JWT)
+
+- `GET /api/users/me` — dados do usuário autenticado.
+- `PUT /api/users/me` — atualiza nome e, opcionalmente, a senha. Exige a senha atual; o e-mail não é alterável e nem faz parte do DTO:
+
   ```json
   {
     "name": "Luan Brandão",
-    "email": "luan@finflow.com",
-    "password": "senha_segura_aqui"
+    "currentPassword": "senha_atual",
+    "newPassword": "nova_senha_opcional"
   }
   ```
-* **Resposta esperada (`210 Created`)**: Retorna os dados do usuário criado sem a senha em formato de hash.
 
-#### 2. Efetuar Login
-* **Método**: `POST`
-* **Rota**: `/api/auth/login`
-* **Autenticação**: Pública
-* **Corpo da Requisição (`LoginRequestDTO`)**:
-  ```json
-  {
-    "email": "luan@finflow.com",
-    "password": "senha_segura_aqui"
-  }
-  ```
-* **Resposta esperada (`200 OK`)**:
-  ```json
-  {
-    "token": "<JWT_TOKEN>",
-    "type": "Bearer"
-  }
-  ```
+  Senha atual incorreta responde `401`. Ao trocar a senha, os tokens antigos são revogados neste serviço.
+- `PUT /api/users/me/onboarding` — marca o onboarding como concluído e retorna o perfil.
+- `DELETE /api/users/me` — exclui a própria conta (`204 No Content`).
+- `GET /api/users` — lista paginada de usuários (somente `ADMIN`; aceita `?page=0&size=10&sort=name`).
+- `GET /api/users/{id}`, `PUT /api/users/{id}` (somente nome) e `DELETE /api/users/{id}` — administração (somente `ADMIN`).
 
 ---
 
-### Gestão de Usuários (`/api/users`)
+## Configuração
 
-#### 1. Buscar Meus Próprios Dados
-* **Método**: `GET`
-* **Rota**: `/api/users/me`
-* **Autenticação**: Requer token JWT válido no Header.
+Segredos vêm de variáveis de ambiente — nenhum valor real vive no repositório, e o Docker Compose falha na subida nomeando a variável que faltar.
 
-#### 2. Atualizar Meu Cadastro
-* **Método**: `PUT`
-* **Rota**: `/api/users/me`
-* **Autenticação**: Requer token JWT válido no Header.
-* **Corpo da Requisição (`UserUpdateDTO`)**: Permite alterar o e-mail, nome e senha.
-
-#### 3. Concluir Guia de Onboarding
-* **Método**: `PUT`
-* **Rota**: `/api/users/me/onboarding`
-* **Autenticação**: Requer token JWT válido no Header.
-* **Resposta**: Atualiza o campo `onboardingCompleted` para `true` e retorna o perfil atualizado.
-
-#### 4. Excluir Minha Própria Conta
-* **Método**: `DELETE`
-* **Rota**: `/api/users/me`
-* **Autenticação**: Requer token JWT válido no Header.
-* **Resposta**: `204 No Content` (Sucesso).
-
-#### 5. Listar Todos os Usuários (Administrativo)
-* **Método**: `GET`
-* **Rota**: `/api/users`
-* **Autenticação**: Requer perfil de acesso `ADMIN`. Suporta paginação automática do Spring Data (`?page=0&size=10&sort=name`).
-
----
-
-## Configurações do Microsserviço
-
-As propriedades de execução do microsserviço são lidas dinamicamente a partir de variáveis de ambiente.
-
-| Chave de Configuração | Propriedade Spring | Propósito |
+| Variável | Propriedade | Propósito |
 | :--- | :--- | :--- |
-| `JWT_SECRET` | `jwt.secret` | Chave simétrica em base64 utilizada para a assinatura/verificação do JWT |
-| `server.port` | `server.port` | Porta oficial onde a API REST é exposta (padrão: `8080`) |
-| `SPRING_DATASOURCE_URL` | `spring.datasource.url` | URL de conexão JDBC do banco de dados PostgreSQL |
-| `SPRING_DATASOURCE_USERNAME` | `spring.datasource.username` | Nome de usuário de autenticação do PostgreSQL |
-| `SPRING_DATASOURCE_PASSWORD` | `spring.datasource.password` | Senha de autenticação do PostgreSQL |
-| `spring.jpa.hibernate.ddl-auto` | `spring.jpa.hibernate.ddl-auto` | Configurado como `validate` para assegurar que o banco condiz com a entidade |
+| `JWT_SECRET` | `jwt.secret` | Chave simétrica em Base64 para assinar/validar o JWT |
+| `SPRING_DATASOURCE_URL` | `spring.datasource.url` | JDBC do PostgreSQL de usuários |
+| `SPRING_DATASOURCE_USERNAME` | `spring.datasource.username` | Usuário do banco |
+| `SPRING_DATASOURCE_PASSWORD` | `spring.datasource.password` | Senha do banco |
+| `DEMO_SEED_ENABLED` | `finflow.demo.seed.enabled` | Liga a conta demo semeada (padrão `false` fora do Compose local) |
+| — | `server.port` | Porta HTTP do serviço (`8080`) |
+| — | `spring.jpa.hibernate.ddl-auto` | `validate`: schema é responsabilidade do Flyway |
 
-### Abordagem de Variáveis de Desenvolvimento e Segurança
-Pensando em facilitar a avaliação ágil do projeto por terceiros (como recrutadores, revisores ou desenvolvedores que desejam analisar o código sem dezenas de passos de configuração local), o projeto disponibiliza algumas configurações locais fictícias pré-definidas em perfis específicos de ambiente (como em Docker Compose de teste ou perfis locais).
+O perfil de teste usa uma chave JWT obviamente fictícia, só para os testes subirem o contexto.
 
-Essas credenciais e chaves (como segredos JWT padrão ou senhas locais de containers) são **exclusivamente fictícias de demonstração** e não representam de forma alguma informações em ambiente de produção.
-Em ambientes produtivos oficiais, todas essas credenciais sensíveis devem ser fornecidas por meio de gerenciadores de segredos seguros (como Secret Managers ou Vaults) e fornecidas de maneira externa, sem expor chaves no repositório.
-
----
-
-## Integrações do Serviço
-
-* **Eureka Server**: No bootstrap do serviço, o Eureka Client realiza a descoberta e registro de serviços na rede de containers internos através de `eureka.client.service-url.defaultZone=http://eureka-server:8761/eureka`.
-* **API Gateway**: Atua em conjunto na camada de segurança. O Gateway valida ou repassa o token para o microsserviço, que realiza a verificação de autenticação rigorosa e do RBAC (Role-Based Access Control) por requisição.
-* **PostgreSQL**: Comunicação exclusiva direta para persistência relacional do schema de usuários.
+Logs incluem o correlation ID da requisição (`X-Correlation-Id`, gerado no gateway) em toda linha, para rastrear a chamada entre serviços.
 
 ---
 
-## Empacotamento Docker
+## Integrações
 
-O microsserviço utiliza um processo de compilação em múltiplos estágios (**Multi-stage Build**) para manter a imagem final o mais leve possível:
-
-1. **Estágio de Build (`build`)**: Usa uma imagem Maven oficial com JDK 21 (`maven:3.9-eclipse-temurin-21`) para compilar o código de forma isolada, baixar dependências e gerar o arquivo empacotado `.jar` ignorando a execução de testes pesados de integração.
-2. **Estágio de Execução**: Copia apenas o `.jar` gerado do estágio anterior para uma imagem mínima baseada em Alpine/Ubuntu JRE (`eclipse-temurin:21-jre`), expondo a porta HTTP `8080`.
+- **Eureka Server**: o serviço se registra no catálogo (`eureka.client.service-url.defaultZone`) para ser descoberto pelo gateway pelo nome lógico.
+- **API Gateway**: roteia `/api/auth/**` e `/api/users/**` para cá e aplica CORS, rate limiting e correlation ID. O gateway **não** valida JWT — quem valida é este serviço, em cada requisição.
+- **PostgreSQL**: banco próprio de usuários; nenhum outro serviço acessa essas tabelas.
 
 ---
 
-## Testes Automatizados
+## Docker
 
-O serviço possui uma suíte robusta de testes para mitigar regressões e garantir cobertura de alta fidelidade:
+Build em múltiplos estágios: Maven com JDK 21 compila e empacota o `.jar` (sem rodar testes), e a imagem final é só a JRE (`eclipse-temurin:21-jre`) com o artefato, expondo a porta `8080`.
 
-* **Testes Unitários (`UserServiceTest.java`)**: Focados exclusivamente na camada de serviços. Usam dublês de testes (mocks) estruturados com Mockito para simular o banco de dados e mapeamentos, testando validações de login, tentativas de registro duplicado, busca de perfis e atualizações de onboarding.
-* **Testes de Integração com Testcontainers**:
-  * **`UserControllerIntegrationTest.java`**: Executa requisições HTTP MockMvc simuladas contra o contexto real do Spring Security, garantindo a validação de cabeçalhos JWT, rejeição de rotas restritas por Role e controle de onboarding.
-  * **`UserServiceIntegrationTest.java`**: Valida o fluxo de regras de negócio persistindo e manipulando dados integrados ao banco PostgreSQL real.
-  * **`UserRepositoryIntegrationTest.java`**: Valida o funcionamento de consultas personalizadas escritas no repositório contra um banco de dados real PostgreSQL instanciado dinamicamente durante os testes via contêiner oficial do Docker.
+---
+
+## Testes
+
+- **Unitários** (`UserServiceTest`): regras de negócio com mocks Mockito — registro duplicado, login, atualização com senha atual certa/errada, revogação por versão de token, onboarding.
+- **Integração com Testcontainers** (PostgreSQL real em Docker):
+  - `UserControllerIntegrationTest`: HTTP via MockMvc contra o Spring Security real — JWT, roles, onboarding, e-mail imutável.
+  - `UserServiceIntegrationTest`: regras persistindo no banco real.
+  - `UserRepositoryIntegrationTest`: consultas do repositório contra o banco real.
+
+A suíte roda na CI a cada push na `main` e em todo pull request.
