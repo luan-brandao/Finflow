@@ -1,470 +1,348 @@
-import { useState, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { 
-  Loader2, 
-  Trash2, 
-  Edit2, 
-  Eye, 
-  ChevronLeft, 
-  ChevronRight, 
-  ShieldAlert, 
-  X, 
-  User as UserIcon, 
-  Mail, 
-  Calendar, 
-  Shield
+import {
+  AlertCircle,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  Loader2,
+  Pencil,
+  Search,
+  ShieldAlert,
+  Trash2,
+  X,
 } from 'lucide-react'
 import Layout from '../components/Layout'
-import userService from '../services/userService'
 import ConfirmModal from '../components/ConfirmModal'
-import type { User, PaginatedUsers } from '../types'
+import userService from '../services/userService'
+import type { PaginatedUsers, User } from '../types'
+
+const PAGE_SIZE = 10
+
+function formatDate(value?: string) {
+  return value ? new Date(value).toLocaleDateString('pt-BR') : '—'
+}
 
 export default function AdminUsersPage() {
+  const navigate = useNavigate()
   const [paginated, setPaginated] = useState<PaginatedUsers | null>(null)
   const [loading, setLoading] = useState(true)
   const [checkingAdmin, setCheckingAdmin] = useState(true)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [currentPage, setCurrentPage] = useState(0)
+  const [page, setPage] = useState(0)
+  const [search, setSearch] = useState('')
 
-  // Details Modal state
-  const [selectedUser, setSelectedUser] = useState<User | null>(null)
-  const [isDetailsOpen, setIsDetailsOpen] = useState(false)
-
-  // Edit Modal state
+  const [detailUser, setDetailUser] = useState<User | null>(null)
   const [editUser, setEditUser] = useState<User | null>(null)
-  const [isEditOpen, setIsEditOpen] = useState(false)
   const [editName, setEditName] = useState('')
-  const [editEmail, setEditEmail] = useState('')
   const [editError, setEditError] = useState('')
   const [editLoading, setEditLoading] = useState(false)
-
-  // Delete Modal state
   const [deleteUser, setDeleteUser] = useState<User | null>(null)
-  const [isDeleteOpen, setIsDeleteOpen] = useState(false)
 
-  const navigate = useNavigate()
-
-  useEffect(() => {
-    // Phase 1: Security validation
-    userService.getMe()
-      .then((data) => {
-        if (data.role === 'ADMIN') {
-          setCheckingAdmin(false)
-          fetchUsers(0)
-        } else {
-          // Access Denied: redirect standard users away from admin dashboard
-          navigate('/dashboard')
-        }
-      })
-      .catch((err) => {
-        console.error(err)
-        navigate('/login')
-      })
-  }, [navigate])
-
-  const fetchUsers = async (page: number) => {
+  const load = useCallback(async (nextPage: number) => {
     setLoading(true)
     setError('')
     try {
-      const data = await userService.getAllUsers(page, 8)
+      const data = await userService.getAllUsers(nextPage, PAGE_SIZE)
       setPaginated(data)
-      setCurrentPage(page)
+      setPage(nextPage)
     } catch (err: any) {
-      console.error(err)
-      setError('Erro ao carregar lista de usuários da plataforma.')
+      setError(err.response?.data?.message || err.response?.data?.error || 'Não foi possível carregar os usuários.')
     } finally {
       setLoading(false)
     }
+  }, [])
+
+  useEffect(() => {
+    userService
+      .getMe()
+      .then((data) => {
+        if (data.role === 'ADMIN') {
+          setCheckingAdmin(false)
+          load(0)
+        } else {
+          navigate('/dashboard')
+        }
+      })
+      .catch(() => navigate('/login'))
+  }, [load, navigate])
+
+  function flash(message: string) {
+    setSuccess(message)
+    setTimeout(() => setSuccess(''), 4000)
   }
 
-  const handleEditSubmit = async (e: React.FormEvent) => {
+  async function handleEdit(e: React.FormEvent) {
     e.preventDefault()
     if (!editUser) return
-    
+    setEditError('')
     if (!editName.trim()) {
-      setEditError('O nome é obrigatório.')
+      setEditError('O nome não pode ficar vazio.')
       return
     }
-
     setEditLoading(true)
-    setEditError('')
     try {
-      await userService.updateUserByAdmin(editUser.id, {
-        name: editName
-      })
-      setSuccess(`Usuário "${editName}" atualizado com sucesso!`)
-      setIsEditOpen(false)
-      fetchUsers(currentPage)
-      
-      // Auto clear success message
-      setTimeout(() => setSuccess(''), 4000)
+      await userService.updateUserByAdmin(editUser.id, { name: editName.trim() })
+      flash(`Nome de ${editName.trim()} atualizado.`)
+      setEditUser(null)
+      await load(page)
     } catch (err: any) {
-      console.error(err)
-      const msg = err.response?.data?.message || 'Erro ao atualizar dados do usuário.'
-      setEditError(msg)
+      setEditError(err.response?.data?.message || err.response?.data?.error || 'Não foi possível atualizar o usuário.')
     } finally {
       setEditLoading(false)
     }
   }
 
-  const handleDeleteConfirm = async () => {
+  async function handleDelete() {
     if (!deleteUser) return
-    try {
-      await userService.deleteUserByAdmin(deleteUser.id)
-      setSuccess(`Usuário "${deleteUser.name}" excluído com sucesso!`)
-      fetchUsers(currentPage)
-      
-      // Auto clear success message
-      setTimeout(() => setSuccess(''), 4000)
-    } catch (err: any) {
-      console.error(err)
-      const msg = err.response?.data?.message || 'Erro ao excluir usuário.'
-      setError(msg)
-      throw err // Let the ConfirmModal catch/display error
-    }
+    await userService.deleteUserByAdmin(deleteUser.id)
+    flash(`Usuário ${deleteUser.name} excluído.`)
+    setDeleteUser(null)
+    await load(page)
   }
 
-  const openDetails = (user: User) => {
-    setSelectedUser(user)
-    setIsDetailsOpen(true)
-  }
-
-  const openEdit = (user: User) => {
-    setEditUser(user)
-    setEditName(user.name)
-    setEditEmail(user.email)
-    setEditError('')
-    setIsEditOpen(true)
-  }
-
-  const openDelete = (user: User) => {
-    setDeleteUser(user)
-    setIsDeleteOpen(true)
-  }
-
-  const formatDate = (dateStr?: string) => {
-    if (!dateStr) return '-'
-    try {
-      return new Date(dateStr).toLocaleString('pt-BR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-      })
-    } catch {
-      return dateStr
-    }
-  }
+  const users = (paginated?.content ?? []).filter(
+    (user) =>
+      user.name.toLowerCase().includes(search.toLowerCase()) ||
+      user.email.toLowerCase().includes(search.toLowerCase()),
+  )
+  const totalPages = paginated?.totalPages ?? 1
 
   if (checkingAdmin) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-[#0B1220] flex flex-col items-center justify-center gap-3">
-        <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
-        <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">Verificando credenciais administrativas...</p>
-      </div>
+      <Layout>
+        <div className="app-page flex items-center justify-center py-24 text-slate-400">
+          <Loader2 className="h-6 w-6 animate-spin" />
+        </div>
+      </Layout>
     )
   }
 
   return (
     <Layout>
-      <div className="space-y-10 animate-fade-in max-w-6xl mx-auto">
-        
-        {/* Header Block */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-6">
-          <div className="space-y-1.5">
-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-3">
-              <Shield className="w-8 h-8 text-indigo-600 dark:text-indigo-400 shrink-0" />
-              <span>Painel de Administração</span>
-            </h1>
-            <p className="text-slate-400 dark:text-slate-500 text-sm font-medium">
-              Controle de usuários cadastrados e governança da plataforma Finflow.
-            </p>
+      <div className="app-page">
+        <div className="page-header">
+          <div>
+            <h1 className="page-title">Usuários</h1>
+            <p className="page-subtitle">Contas cadastradas na plataforma.</p>
           </div>
+          <span className="badge badge-brand gap-1.5 px-3 py-1.5">
+            <ShieldAlert className="h-3.5 w-3.5" />
+            Administrador
+          </span>
         </div>
 
-        {/* Global Notifications */}
         {error && (
-          <div className="p-4 bg-red-50 dark:bg-red-950/20 border border-red-100/80 dark:border-red-900/30 rounded-xl flex items-start gap-3">
-            <ShieldAlert className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
-            <span className="text-sm font-semibold text-red-700 dark:text-red-400">{error}</span>
+          <div className="mb-6 flex gap-3 rounded-xl border border-negative-100 bg-negative-50 p-4 text-sm text-negative-700" role="alert">
+            <AlertCircle className="h-5 w-5 shrink-0" />
+            <p>{error}</p>
           </div>
         )}
-
         {success && (
-          <div className="p-4 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-100/80 dark:border-emerald-900/30 rounded-xl flex items-start gap-3">
-            <Shield className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
-            <span className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">{success}</span>
+          <div className="mb-6 flex gap-3 rounded-xl border border-positive-100 bg-positive-50 p-4 text-sm text-positive-700" role="status">
+            <Check className="h-5 w-5 shrink-0" />
+            <p>{success}</p>
           </div>
         )}
 
-        {/* User Listing Section */}
-        <div className="bg-white dark:bg-[#1E293B] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl shadow-sm overflow-hidden flex flex-col justify-between">
-          <div className="p-6 border-b border-slate-100 dark:border-slate-800/60 flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">Usuários Registrados</h3>
-            <span className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-wider font-mono">
-              Total: {paginated?.totalElements || 0}
-            </span>
+        <section className="card p-4 sm:p-5">
+          <div className="relative max-w-md">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              className="input pl-9"
+              placeholder="Buscar por nome ou e-mail nesta página"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              aria-label="Buscar usuário"
+            />
           </div>
+        </section>
 
-          <div className="overflow-x-auto">
-            {loading ? (
-              <div className="py-24 flex flex-col items-center justify-center gap-3">
-                <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
-                <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">Buscando lista de usuários...</p>
-              </div>
-            ) : !paginated || paginated.content.length === 0 ? (
-              <div className="py-20 text-center text-slate-400 dark:text-slate-500 flex flex-col items-center gap-2">
-                <UserIcon className="w-10 h-10" />
-                <p className="font-bold text-xs">Nenhum usuário cadastrado.</p>
-              </div>
-            ) : (
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-slate-50/50 dark:bg-slate-900/20 border-b border-slate-100 dark:border-slate-800/80 text-[10px] font-bold text-slate-400 dark:text-slate-550 uppercase tracking-wider">
-                    <th className="p-4 pl-6">Nome</th>
-                    <th className="p-4">E-mail</th>
-                    <th className="p-4">Cargo / Nível</th>
-                    <th className="p-4">Cadastro</th>
-                    <th className="p-4 pr-6 text-right">Ações</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
-                  {paginated.content.map((user) => (
-                    <tr key={user.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
-                      <td className="p-4 pl-6">
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-[11px] uppercase">
-                            {user.name.charAt(0)}
-                          </div>
-                          <span className="font-bold text-slate-800 dark:text-slate-200">{user.name}</span>
-                        </div>
-                      </td>
-                      <td className="p-4 text-slate-500 dark:text-slate-400 font-semibold">{user.email}</td>
-                      <td className="p-4">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold ${
-                          user.role === 'ADMIN' 
-                            ? 'bg-red-50 dark:bg-red-950/20 text-red-600 dark:text-red-400 border border-red-100 dark:border-red-900/20' 
-                            : 'bg-indigo-50 dark:bg-indigo-950/20 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/20'
-                        }`}>
-                          {user.role === 'ADMIN' ? 'ADMINISTRADOR' : 'CLIENTE'}
-                        </span>
-                      </td>
-                      <td className="p-4 text-slate-400 dark:text-slate-500">{formatDate(user.created)}</td>
-                      <td className="p-4 pr-6 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => openDetails(user)}
-                            className="p-1.5 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer"
-                            title="Visualizar detalhes"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openEdit(user)}
-                            className="p-1.5 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer"
-                            title="Editar usuário"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openDelete(user)}
-                            className="p-1.5 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-all cursor-pointer"
-                            title="Excluir usuário"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-
-          {/* Pagination Controls */}
-          {paginated && paginated.totalPages > 1 && (
-            <div className="p-4 border-t border-slate-100 dark:border-slate-800/60 bg-slate-50/50 dark:bg-slate-900/10 flex items-center justify-between">
-              <span className="text-xs text-slate-400 dark:text-slate-500 font-semibold font-mono">
-                Página {paginated.number + 1} de {paginated.totalPages}
-              </span>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={paginated.first || loading}
-                  onClick={() => fetchUsers(currentPage - 1)}
-                  className="p-1.5 border border-slate-200 dark:border-slate-800 rounded-lg hover:bg-white dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 disabled:opacity-40 transition-all cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  disabled={paginated.last || loading}
-                  onClick={() => fetchUsers(currentPage + 1)}
-                  className="p-1.5 border border-slate-200 dark:border-slate-800 rounded-lg hover:bg-white dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 disabled:opacity-40 transition-all cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
+        <section className="card mt-6 overflow-hidden">
+          {loading ? (
+            <div className="flex items-center justify-center py-20 text-slate-400">
+              <Loader2 className="h-6 w-6 animate-spin" />
             </div>
-          )}
-        </div>
+          ) : users.length === 0 ? (
+            <p className="empty-state m-6">Nenhum usuário bate com essa busca.</p>
+          ) : (
+            <>
+              <ul className="divide-y divide-slate-100 dark:divide-slate-800 sm:hidden">
+                {users.map((user) => (
+                  <li key={user.id} className="p-5">
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-600 text-sm font-bold uppercase text-white">
+                        {user.name.charAt(0)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium text-slate-800 dark:text-slate-100">{user.name}</p>
+                        <p className="truncate text-sm text-slate-500">{user.email}</p>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          <span className={`badge ${user.role === 'ADMIN' ? 'badge-brand' : 'badge-neutral'}`}>
+                            {user.role === 'ADMIN' ? 'Administrador' : 'Usuário'}
+                          </span>
+                          <span className="badge badge-neutral">desde {formatDate(user.created)}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mt-4 flex gap-2">
+                      <button type="button" onClick={() => setDetailUser(user)} className="btn-secondary flex-1 px-3 py-2 text-sm">
+                        <Eye className="h-4 w-4" /> Detalhes
+                      </button>
+                      <button type="button" onClick={() => { setEditUser(user); setEditName(user.name); setEditError('') }} className="btn-secondary flex-1 px-3 py-2 text-sm">
+                        <Pencil className="h-4 w-4" /> Editar
+                      </button>
+                      <button type="button" onClick={() => setDeleteUser(user)} className="btn-danger px-3 py-2 text-sm" aria-label={`Excluir ${user.name}`}>
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
 
+              <div className="hidden overflow-x-auto sm:block">
+                <table className="w-full min-w-[720px] text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-100 dark:border-slate-800">
+                      <th className="table-head">Usuário</th>
+                      <th className="table-head">Perfil</th>
+                      <th className="table-head">Conta criada</th>
+                      <th className="table-head w-36 text-right">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {users.map((user) => (
+                      <tr key={user.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                        <td className="table-cell">
+                          <div className="flex items-center gap-3">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold uppercase text-white">
+                              {user.name.charAt(0)}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate font-medium text-slate-800 dark:text-slate-100">{user.name}</p>
+                              <p className="truncate text-xs text-slate-400">{user.email}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="table-cell">
+                          <span className={`badge ${user.role === 'ADMIN' ? 'badge-brand' : 'badge-neutral'}`}>
+                            {user.role === 'ADMIN' ? 'Administrador' : 'Usuário'}
+                          </span>
+                        </td>
+                        <td className="table-cell text-slate-500">{formatDate(user.created)}</td>
+                        <td className="table-cell">
+                          <div className="flex justify-end gap-1">
+                            <button type="button" onClick={() => setDetailUser(user)} className="icon-button" aria-label={`Detalhes de ${user.name}`}>
+                              <Eye className="h-4 w-4" />
+                            </button>
+                            <button type="button" onClick={() => { setEditUser(user); setEditName(user.name); setEditError('') }} className="icon-button" aria-label={`Editar ${user.name}`}>
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                            <button type="button" onClick={() => setDeleteUser(user)} className="icon-button hover:text-negative-600" aria-label={`Excluir ${user.name}`}>
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3.5 dark:border-slate-800">
+                  <p className="text-sm text-slate-500">Página {page + 1} de {totalPages}</p>
+                  <div className="flex gap-2">
+                    <button type="button" disabled={page === 0} onClick={() => load(page - 1)} className="btn-secondary px-3 py-1.5 text-sm">
+                      <ChevronLeft className="h-4 w-4" /> Anterior
+                    </button>
+                    <button type="button" disabled={page >= totalPages - 1} onClick={() => load(page + 1)} className="btn-secondary px-3 py-1.5 text-sm">
+                      Próxima <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </section>
       </div>
 
-      {/* 1. Modal: Details View */}
-      {isDetailsOpen && selectedUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-[#1E293B] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-6 max-w-md w-full shadow-xl space-y-6 animate-scale-in">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/60">
-              <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
-                <UserIcon className="w-4 h-4 text-indigo-500" />
-                <span>Ficha do Usuário</span>
-              </h3>
-              <button 
-                type="button" 
-                onClick={() => setIsDetailsOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-lg transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-4 text-xs font-semibold">
-              <div className="flex p-3 bg-slate-50 dark:bg-slate-900/30 rounded-xl items-center gap-3">
-                <div className="w-12 h-12 rounded-full bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-base uppercase">
-                  {selectedUser.name.charAt(0)}
-                </div>
+      {detailUser && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-4 sm:items-center" role="dialog" aria-modal="true">
+          <div className="card w-full max-w-md p-6 sm:p-8">
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-3">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-base font-bold uppercase text-white">
+                  {detailUser.name.charAt(0)}
+                </span>
                 <div>
-                  <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 leading-none">{selectedUser.name}</h4>
-                  <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 font-mono uppercase">{selectedUser.id}</p>
+                  <h2 className="text-lg font-semibold text-slate-950 dark:text-white">{detailUser.name}</h2>
+                  <p className="text-sm text-slate-500">{detailUser.email}</p>
                 </div>
               </div>
-
-              <div className="grid grid-cols-1 gap-3.5">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">E-mail Corporativo</span>
-                  <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                    <Mail className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{selectedUser.email}</span>
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Nível de Permissão</span>
-                  <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                    <Shield className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{selectedUser.role === 'ADMIN' ? 'Administrador (ROLE_ADMIN)' : 'Cliente (ROLE_USER)'}</span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Data de Criação</span>
-                    <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
-                      <Calendar className="w-3.5 h-3.5 text-slate-450" />
-                      <span>{formatDate(selectedUser.created).split(',')[0]}</span>
-                    </div>
-                  </div>
-                  <div className="space-y-1">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Última Atualização</span>
-                    <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
-                      <Calendar className="w-3.5 h-3.5 text-slate-450" />
-                      <span>{formatDate(selectedUser.updated).split(',')[0]}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-2">
-              <button
-                type="button"
-                onClick={() => setIsDetailsOpen(false)}
-                className="px-5 py-2.5 bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-700 text-white font-bold rounded-xl text-xs transition-all cursor-pointer"
-              >
-                Fechar Ficha
+              <button type="button" onClick={() => setDetailUser(null)} className="icon-button" aria-label="Fechar">
+                <X className="h-5 w-5" />
               </button>
+            </div>
+            <dl className="mt-6 space-y-3 text-sm">
+              <div className="flex justify-between">
+                <dt className="text-slate-500">Perfil</dt>
+                <dd>
+                  <span className={`badge ${detailUser.role === 'ADMIN' ? 'badge-brand' : 'badge-neutral'}`}>
+                    {detailUser.role === 'ADMIN' ? 'Administrador' : 'Usuário'}
+                  </span>
+                </dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-slate-500">Conta criada</dt>
+                <dd className="font-medium text-slate-800 dark:text-slate-100">{formatDate(detailUser.created)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-slate-500">Onboarding</dt>
+                <dd className="font-medium text-slate-800 dark:text-slate-100">
+                  {detailUser.onboardingCompleted ? 'Concluído' : 'Pendente'}
+                </dd>
+              </div>
+            </dl>
+            <div className="mt-6 flex justify-end">
+              <button type="button" onClick={() => setDetailUser(null)} className="btn-primary">Fechar</button>
             </div>
           </div>
         </div>
       )}
 
-      {/* 2. Modal: Edit Form */}
-      {isEditOpen && editUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-[#1E293B] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-6 max-w-md w-full shadow-xl space-y-6 animate-scale-in">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/60">
-              <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
-                <Edit2 className="w-4 h-4 text-indigo-500" />
-                <span>Editar Dados Cadastrais</span>
-              </h3>
-              <button 
-                type="button" 
-                onClick={() => setIsEditOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-lg transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
+      {editUser && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-4 sm:items-center" role="dialog" aria-modal="true">
+          <div className="card w-full max-w-md p-6 sm:p-8">
+            <div className="flex items-start justify-between">
+              <h2 className="text-lg font-semibold text-slate-950 dark:text-white">Editar usuário</h2>
+              <button type="button" onClick={() => setEditUser(null)} className="icon-button" aria-label="Fechar">
+                <X className="h-5 w-5" />
               </button>
             </div>
-
-            <form onSubmit={handleEditSubmit} className="space-y-4">
+            <form onSubmit={handleEdit} className="mt-6 space-y-4">
+              <div>
+                <label className="label" htmlFor="admin-edit-name">Nome</label>
+                <input id="admin-edit-name" className="input" maxLength={70} value={editName} onChange={(e) => setEditName(e.target.value)} autoFocus />
+              </div>
+              <div>
+                <label className="label" htmlFor="admin-edit-email">E-mail</label>
+                <input id="admin-edit-email" className="input cursor-not-allowed bg-slate-50 text-slate-400 dark:bg-slate-800/60" value={editUser.email} disabled />
+                <p className="mt-1.5 text-xs text-slate-400">E-mail e senha só o próprio usuário altera, na conta dele.</p>
+              </div>
               {editError && (
-                <div className="p-3 bg-red-50 dark:bg-red-950/20 border border-red-100 dark:border-red-900/30 rounded-xl text-xs font-semibold text-red-700 dark:text-red-400">
-                  {editError}
+                <div className="flex gap-2.5 rounded-xl border border-negative-100 bg-negative-50 p-3.5 text-sm text-negative-700" role="alert">
+                  <AlertCircle className="h-5 w-5 shrink-0" />
+                  <p>{editError}</p>
                 </div>
               )}
-
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Nome Completo</label>
-                <div className="relative">
-                  <UserIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    required
-                    value={editName}
-                    onChange={(e) => setEditName(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:bg-white rounded-xl outline-none transition-all font-semibold text-slate-750 dark:text-slate-200"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Endereço de E-mail</label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="email"
-                    disabled
-                    title="O e-mail da conta não pode ser alterado"
-                    value={editEmail}
-                    className="w-full pl-10 pr-4 py-2.5 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:bg-white rounded-xl outline-none transition-all font-semibold text-slate-750 dark:text-slate-200"
-                  />
-                </div>
-              </div>
-
-
-              <div className="flex justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800/60">
-                <button
-                  type="button"
-                  disabled={editLoading}
-                  onClick={() => setIsEditOpen(false)}
-                  className="px-4 py-2.5 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-650 dark:text-slate-300 font-bold rounded-xl text-xs transition-all cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={editLoading}
-                  className="px-6 py-2.5 bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-700 text-white font-bold rounded-xl text-xs transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
-                >
-                  {editLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Salvar Alterações</span>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setEditUser(null)} className="btn-secondary">Cancelar</button>
+                <button type="submit" disabled={editLoading} className="btn-primary">
+                  {editLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+                  Salvar
                 </button>
               </div>
             </form>
@@ -472,18 +350,14 @@ export default function AdminUsersPage() {
         </div>
       )}
 
-      {/* 3. Modal: Confirmation of deletion */}
       <ConfirmModal
-        isOpen={isDeleteOpen}
-        title="Excluir Conta do Usuário"
-        message={`Você tem certeza que deseja excluir o usuário "${deleteUser?.name}" (${deleteUser?.email}) permanentemente? Esta ação removerá o acesso do usuário à plataforma e é irreversível.`}
-        confirmText="Excluir permanentemente"
+        isOpen={deleteUser !== null}
+        title="Excluir usuário"
+        message={deleteUser ? `A conta de ${deleteUser.name} (${deleteUser.email}) será excluída. Não dá pra desfazer.` : ''}
+        confirmText="Excluir"
         cancelText="Cancelar"
-        onConfirm={handleDeleteConfirm}
-        onClose={() => {
-          setIsDeleteOpen(false)
-          setDeleteUser(null)
-        }}
+        onConfirm={handleDelete}
+        onClose={() => setDeleteUser(null)}
       />
     </Layout>
   )

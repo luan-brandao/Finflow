@@ -9,6 +9,7 @@ import {
   Printer,
   Receipt,
   SlidersHorizontal,
+  PiggyBank,
   Wallet,
   X,
 } from 'lucide-react'
@@ -72,6 +73,7 @@ export default function DashboardPage() {
   const [cards, setCards] = useState<Card[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [goals, setGoals] = useState<Goal[]>([])
+  const savedInGoals = goals.reduce((sum, goal) => sum + goal.currentAmount, 0)
 
   const range = useMemo(() => {
     if (preset === 'custom') {
@@ -133,6 +135,7 @@ export default function DashboardPage() {
         { label: 'Receitas', value: dashboard.totalIncome, icon: ArrowUpRight, tone: 'text-positive-600 bg-positive-50' },
         { label: 'Despesas', value: dashboard.totalExpense, icon: ArrowDownRight, tone: 'text-negative-600 bg-negative-50' },
         { label: 'Lançamentos', value: null, icon: Receipt, tone: 'text-slate-600 bg-slate-100' },
+        { label: 'Guardado em metas', value: savedInGoals, icon: PiggyBank, tone: 'text-brand-600 bg-brand-50' },
       ]
     : []
 
@@ -257,7 +260,7 @@ export default function DashboardPage() {
           </div>
         ) : dashboard ? (
           <div className={loading ? 'pointer-events-none opacity-60 transition-opacity' : 'transition-opacity'}>
-            <section id="tour-stats" className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <section id="tour-stats" className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
               {kpis.map((kpi) => {
                 const Icon = kpi.icon
                 return (
