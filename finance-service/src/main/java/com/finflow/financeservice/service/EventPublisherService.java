@@ -34,7 +34,7 @@ public class EventPublisherService {
                     EXCHANGE_NAME, routingKey, eventId, eventType);
             rabbitTemplate.convertAndSend(EXCHANGE_NAME, routingKey, event);
         } catch (Exception e) {
-            log.error("Falha ao publicar evento " + eventId + " no RabbitMQ: " + e.getMessage(), e);
+            log.error("Falha ao publicar evento {} no RabbitMQ", eventId, e);
         }
     }
 }

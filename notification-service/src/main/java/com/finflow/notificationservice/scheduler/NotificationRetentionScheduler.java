@@ -36,7 +36,7 @@ public class NotificationRetentionScheduler {
             log.info("Notificações não lidas com mais de 20 dias limpas com sucesso.");
 
         } catch (Exception e) {
-            log.error("Erro ao executar rotina de limpeza de notificações: " + e.getMessage(), e);
+            log.error("Erro ao executar rotina de limpeza de notificações", e);
         }
     }
 }
