@@ -12,7 +12,6 @@ import {
   User as UserIcon, 
   Mail, 
   Calendar, 
-  Lock, 
   Shield
 } from 'lucide-react'
 import Layout from '../components/Layout'
@@ -37,7 +36,6 @@ export default function AdminUsersPage() {
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [editName, setEditName] = useState('')
   const [editEmail, setEditEmail] = useState('')
-  const [editPassword, setEditPassword] = useState('')
   const [editError, setEditError] = useState('')
   const [editLoading, setEditLoading] = useState(false)
 
@@ -88,22 +86,12 @@ export default function AdminUsersPage() {
       setEditError('O nome é obrigatório.')
       return
     }
-    if (!editEmail.trim()) {
-      setEditError('O e-mail é obrigatório.')
-      return
-    }
-    if (!editPassword || editPassword.length < 8) {
-      setEditError('A senha é obrigatória e deve conter ao menos 8 caracteres para atualizar o usuário.')
-      return
-    }
 
     setEditLoading(true)
     setEditError('')
     try {
       await userService.updateUserByAdmin(editUser.id, {
-        name: editName,
-        email: editEmail,
-        password: editPassword
+        name: editName
       })
       setSuccess(`Usuário "${editName}" atualizado com sucesso!`)
       setIsEditOpen(false)
@@ -146,7 +134,6 @@ export default function AdminUsersPage() {
     setEditUser(user)
     setEditName(user.name)
     setEditEmail(user.email)
-    setEditPassword('')
     setEditError('')
     setIsEditOpen(true)
   }
@@ -453,31 +440,14 @@ export default function AdminUsersPage() {
                   <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="email"
-                    required
+                    disabled
+                    title="O e-mail da conta não pode ser alterado"
                     value={editEmail}
-                    onChange={(e) => setEditEmail(e.target.value)}
                     className="w-full pl-10 pr-4 py-2.5 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:bg-white rounded-xl outline-none transition-all font-semibold text-slate-750 dark:text-slate-200"
                   />
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Nova Senha de Acesso</label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="password"
-                    required
-                    placeholder="Min. 8 caracteres para autorizar"
-                    value={editPassword}
-                    onChange={(e) => setEditPassword(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:bg-white rounded-xl outline-none transition-all font-semibold text-slate-750 dark:text-slate-200"
-                  />
-                </div>
-                <p className="text-[9px] text-slate-400 dark:text-slate-500 leading-normal">
-                  * Por motivos de segurança do backend, preencha uma nova senha válida com pelo menos 8 dígitos para aplicar as alterações.
-                </p>
-              </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800/60">
                 <button

@@ -1,6 +1,7 @@
 package com.finflow.userservice.controller;
 
 import com.finflow.userservice.service.UserService;
+import com.finflow.userservice.dto.AdminUserUpdateDTO;
 import com.finflow.userservice.dto.UserResponseDTO;
 import com.finflow.userservice.dto.UserUpdateDTO;
 import jakarta.validation.Valid;
@@ -76,11 +77,11 @@ public class UserController {
     @PutMapping("/{id}")
     public ResponseEntity<UserResponseDTO> updateUser(
             @PathVariable UUID id,
-            @Valid @RequestBody UserUpdateDTO userUpdateDTO
+            @Valid @RequestBody AdminUserUpdateDTO adminUserUpdateDTO
     ) {
 
         UserResponseDTO response =
-                userService.updateUser(id, userUpdateDTO);
+                userService.updateUserByAdmin(id, adminUserUpdateDTO.name());
 
         return ResponseEntity.ok(response);
     }
@@ -98,7 +99,7 @@ public class UserController {
         UUID id = UUID.fromString(authentication.getName());
 
         UserResponseDTO response =
-                userService.updateUser(id, userUpdateDTO);
+                userService.updateOwnUser(id, userUpdateDTO);
 
         return ResponseEntity.ok(response);
     }

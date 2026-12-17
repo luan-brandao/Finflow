@@ -101,7 +101,7 @@ public class UserService {
     }
 
     @Transactional
-    public UserResponseDTO updateUser(
+    public UserResponseDTO updateOwnUser(
             UUID id,
             UserUpdateDTO userUpdateDTO
     ) {
@@ -113,26 +113,46 @@ public class UserService {
                         )
                 );
 
-        if (!user.getEmail().equals(userUpdateDTO.email())
-                && userRepository.existsByEmail(
-                userUpdateDTO.email()
+        if (!passwordEncoder.matches(
+                userUpdateDTO.currentPassword(),
+                user.getPassword()
         )) {
-
-            throw new EmailAlreadyExistsException(
-                    userUpdateDTO.email()
+            throw new InvalidCredentialsException(
+                    "Senha atual incorreta"
             );
         }
 
-        userMapper.updateEntity(
-                userUpdateDTO,
-                user
-        );
+        user.setName(userUpdateDTO.name());
 
-        user.setPassword(
-                passwordEncoder.encode(
-                        userUpdateDTO.password()
-                )
-        );
+        if (userUpdateDTO.newPassword() != null
+                && !userUpdateDTO.newPassword().isBlank()) {
+            user.setPassword(
+                    passwordEncoder.encode(
+                            userUpdateDTO.newPassword()
+                    )
+            );
+            user.setTokenVersion(user.getTokenVersion() + 1);
+        }
+
+        User updatedUser = userRepository.save(user);
+
+        return userMapper.toDTO(updatedUser);
+    }
+
+    @Transactional
+    public UserResponseDTO updateUserByAdmin(
+            UUID id,
+            String name
+    ) {
+
+        User user = userRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Usuário não encontrado"
+                        )
+                );
+
+        user.setName(name);
 
         User updatedUser = userRepository.save(user);
 

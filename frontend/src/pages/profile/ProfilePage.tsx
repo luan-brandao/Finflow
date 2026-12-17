@@ -35,6 +35,7 @@ export default function ProfilePage() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   
   const [showPassword, setShowPassword] = useState(false)
@@ -143,18 +144,18 @@ export default function ProfilePage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim() || !email.trim()) {
-      setError('O nome e o e-mail são obrigatórios.')
+    if (!name.trim()) {
+      setError('O nome é obrigatório.')
       return
     }
 
     if (!password.trim()) {
-      setError('Por motivos de segurança, sua senha atual (ou uma nova senha) é obrigatória para autorizar alterações.')
+      setError('Por motivos de segurança, sua senha atual é obrigatória para autorizar alterações.')
       return
     }
 
-    if (password.length < 8) {
-      setError('A senha deve conter no mínimo 8 caracteres para atualizar com segurança.')
+    if (newPassword && newPassword.length < 8) {
+      setError('A nova senha deve conter no mínimo 8 caracteres.')
       return
     }
 
@@ -165,11 +166,12 @@ export default function ProfilePage() {
     try {
       const updated = await userService.updateMe({
         name: name.trim(),
-        email: email.trim(),
-        password: password
+        currentPassword: password,
+        newPassword: newPassword || undefined
       })
       setProfile(updated)
       setPassword('')
+      setNewPassword('')
       setSuccess('As informações do seu perfil foram salvas com sucesso!')
       setIsEditingInfo(false)
       
@@ -320,9 +322,9 @@ export default function ProfilePage() {
                       <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="email"
-                        required
+                        disabled
+                        title="O e-mail da conta não pode ser alterado"
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
                         className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:bg-white dark:focus:bg-[#1E293B] rounded-xl outline-none transition-all font-semibold text-slate-700 dark:text-slate-200"
                       />
                     </div>
@@ -341,7 +343,7 @@ export default function ProfilePage() {
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Confirme sua Senha</label>
+                      <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Senha Atual</label>
                       <div className="relative">
                         <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
@@ -349,7 +351,7 @@ export default function ProfilePage() {
                           required
                           minLength={8}
                           maxLength={100}
-                          placeholder="Digite sua senha atual ou uma nova"
+                          placeholder="Digite sua senha atual"
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           className="w-full pl-10 pr-10 py-2.5 text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:bg-white dark:focus:bg-[#1E293B] rounded-xl outline-none transition-all font-semibold text-slate-700 dark:text-slate-200"
@@ -361,6 +363,22 @@ export default function ProfilePage() {
                         >
                           {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Nova Senha (opcional)</label>
+                      <div className="relative">
+                        <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type={showPassword ? 'text' : 'password'}
+                          minLength={8}
+                          maxLength={100}
+                          placeholder="Deixe vazio para manter a senha atual"
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          className="w-full pl-10 pr-4 py-2.5 text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:bg-white dark:focus:bg-[#1E293B] rounded-xl outline-none transition-all font-semibold text-slate-700 dark:text-slate-200"
+                        />
                       </div>
                     </div>
                   </div>

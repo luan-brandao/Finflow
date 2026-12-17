@@ -281,9 +281,7 @@ class UserControllerIntegrationTest {
 
         String json = """
                 {
-                    "name": "Luan Atualizado",
-                    "email": "novo@finflow.com",
-                    "password": "novasenha123"
+                    "name": "Luan Atualizado"
                 }
                 """;
 
@@ -300,7 +298,7 @@ class UserControllerIntegrationTest {
                 .andExpect(jsonPath("$.name")
                         .value("Luan Atualizado"))
                 .andExpect(jsonPath("$.email")
-                        .value("novo@finflow.com"));
+                        .value("luan@finflow.com"));
     }
 
     @Test
@@ -319,8 +317,8 @@ class UserControllerIntegrationTest {
         String json = """
                 {
                     "name": "Luan Novo",
-                    "email": "novo@finflow.com",
-                    "password": "novasenha123"
+                    "currentPassword": "12345678",
+                    "newPassword": "novasenha123"
                 }
                 """;
 
@@ -337,7 +335,7 @@ class UserControllerIntegrationTest {
                 .andExpect(jsonPath("$.name")
                         .value("Luan Novo"))
                 .andExpect(jsonPath("$.email")
-                        .value("novo@finflow.com"));
+                        .value("luan@finflow.com"));
     }
 
     @Test

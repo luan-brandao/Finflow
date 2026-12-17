@@ -150,8 +150,12 @@ export interface MonthlyIncome {
 
 export interface UserUpdateData {
   name: string;
-  email: string;
-  password?: string;
+  currentPassword: string;
+  newPassword?: string;
+}
+
+export interface AdminUserUpdateData {
+  name: string;
 }
 
 export interface PaginatedUsers {
