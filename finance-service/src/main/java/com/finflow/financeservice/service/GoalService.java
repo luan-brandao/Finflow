@@ -48,10 +48,11 @@ public class GoalService {
     }
 
     @Transactional(readOnly = true)
-    public List<GoalResponseDTO> findAll() {
+    public List<GoalResponseDTO> findAll(boolean includeArchived) {
         UUID userId = authenticatedUserProvider.getUserId();
         return goalRepository.findByUserId(userId)
                 .stream()
+                .filter(goal -> includeArchived || goal.getArchivedAt() == null)
                 .map(goalMapper::toDTO)
                 .toList();
     }
@@ -97,40 +98,27 @@ public class GoalService {
             throw new AccessDeniedException("Acesso negado a esta meta.");
         }
 
-        // 1. Fetch transactions associated with this goal
-        List<Transaction> goalTxs = transactionRepository.findByGoalId(goal.getId());
-        
-        // 2. Set goalId to null so they revert back to standard available cash
-        BigDecimal sumTxs = BigDecimal.ZERO;
-        for (Transaction tx : goalTxs) {
-            tx.setGoalId(null);
-            if (tx.getType() == TransactionType.INCOME) {
-                sumTxs = sumTxs.add(tx.getAmount());
-            } else if (tx.getType() == TransactionType.EXPENSE) {
-                sumTxs = sumTxs.subtract(tx.getAmount());
-            }
-            transactionRepository.save(tx);
+        boolean hasHistory = transactionRepository.existsByGoalId(id)
+                || (goal.getCurrentAmount() != null
+                    && goal.getCurrentAmount().compareTo(BigDecimal.ZERO) > 0);
+        if (hasHistory) {
+            goal.setArchivedAt(java.time.LocalDateTime.now());
+            goalRepository.save(goal);
+        } else {
+            goalRepository.delete(goal);
         }
-
-        // 3. If there is a remaining positive current amount that wasn't represented by these transactions,
-        // we create a general INCOME transaction to refund the exact difference to the user's available money.
-        BigDecimal diff = goal.getCurrentAmount().subtract(sumTxs);
-        if (diff.compareTo(BigDecimal.ZERO) > 0) {
-            Transaction estorno = new Transaction();
-            estorno.setUserId(userId);
-            estorno.setDescription("Estorno de saldo - Meta: " + goal.getTitle());
-            estorno.setAmount(diff);
-            estorno.setType(TransactionType.INCOME);
-            
-            // Find user category or standard category
-            var categories = categoryRepository.findByUserIdIsNullOrUserId(userId);
-            UUID catId = categories.isEmpty() ? UUID.randomUUID() : categories.get(0).getId();
-            estorno.setCategoryId(catId);
-            estorno.setDate(LocalDate.now());
-            
-            transactionRepository.save(estorno);
-        }
-
-        goalRepository.delete(goal);
     }
+
+    @Transactional
+    public GoalResponseDTO restore(UUID id) {
+        UUID userId = authenticatedUserProvider.getUserId();
+        Goal goal = goalRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Meta não encontrada."));
+        if (!goal.getUserId().equals(userId)) {
+            throw new AccessDeniedException("Acesso negado a esta meta.");
+        }
+        goal.setArchivedAt(null);
+        return goalMapper.toDTO(goalRepository.save(goal));
+    }
+
 }

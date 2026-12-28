@@ -9,7 +9,6 @@ public record UserUpdateDTO(
         @Size(max = 70)
         String name,
 
-        @NotBlank(message = "A senha atual é obrigatória")
         String currentPassword,
 
         @Size(min = 8, max = 100, message = "A nova senha deve ter entre 8 e 100 caracteres")

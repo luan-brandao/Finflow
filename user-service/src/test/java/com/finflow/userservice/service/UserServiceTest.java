@@ -298,6 +298,29 @@ class UserServiceTest {
         verify(userRepository, never()).save(any());
     }
 
+    @Test
+    void shouldUpdateNameWithoutPassword() {
+        UUID id = UUID.randomUUID();
+        UserUpdateDTO request = new UserUpdateDTO("Luan Brandao", null, null);
+        User user = new User();
+        user.setName("Luan");
+        user.setEmail("luan@finflow.com");
+        user.setPassword("hash-senha-atual");
+        UserResponseDTO response = mock(UserResponseDTO.class);
+
+        when(userRepository.findById(id)).thenReturn(Optional.of(user));
+        when(userRepository.save(user)).thenReturn(user);
+        when(userMapper.toDTO(user)).thenReturn(response);
+
+        UserResponseDTO result = userService.updateOwnUser(id, request);
+
+        assertSame(response, result);
+        assertEquals("Luan Brandao", user.getName());
+        assertEquals("hash-senha-atual", user.getPassword());
+        assertEquals(0, user.getTokenVersion());
+        verify(passwordEncoder, never()).matches(any(), any());
+    }
+
     // =========================================================
     // DELETE USER BY ADMIN
     // =========================================================

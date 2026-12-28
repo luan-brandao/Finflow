@@ -3,6 +3,7 @@ package com.finflow.financeservice.model;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
@@ -25,4 +26,7 @@ public class Category {
 
     @Column(name = "is_default", nullable = false)
     private boolean isDefault;
+
+    @Column(name = "archived_at")
+    private LocalDateTime archivedAt;
 }

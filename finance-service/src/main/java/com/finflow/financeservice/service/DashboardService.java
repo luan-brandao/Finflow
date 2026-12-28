@@ -231,7 +231,7 @@ public class DashboardService {
                     .divide(monthlyIncome, 2, RoundingMode.HALF_UP);
         }
 
-        List<CardResponseDTO> cardsSummary = cardService.findAll();
+        List<CardResponseDTO> cardsSummary = cardService.findAll(false);
 
         return new DashboardResponseDTO(
                 totalIncome,

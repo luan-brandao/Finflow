@@ -10,6 +10,8 @@ public interface CategoryRepository extends JpaRepository<Category, UUID> {
 
     boolean existsByNameAndUserId(String name, UUID userId);
 
+    java.util.Optional<Category> findByUserIdAndNameIgnoreCase(UUID userId, String name);
+
     List<Category> findByUserIdIsNullOrUserId(UUID userId);
 
 }

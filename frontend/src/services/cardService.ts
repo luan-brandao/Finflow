@@ -2,8 +2,8 @@ import { api } from './api'
 import type { Card, CardInvoice } from '../types'
 
 export const cardService = {
-  async findAll(): Promise<Card[]> {
-    const response = await api.get<any[]>('/api/cards')
+  async findAll(includeArchived = false): Promise<Card[]> {
+    const response = await api.get<any[]>('/api/cards', { params: { includeArchived } })
     return response.data.map(item => ({
       ...item,
       limit: item.creditLimit // Map creditLimit to limit for backward compatibility in UI
@@ -36,6 +36,11 @@ export const cardService = {
 
   async delete(id: string): Promise<void> {
     await api.delete(`/api/cards/${id}`)
+  },
+
+  async restore(id: string) {
+    const response = await api.post(`/api/cards/${id}/restore`)
+    return response.data
   },
 
   async getInvoices(cardId: string): Promise<CardInvoice[]> {

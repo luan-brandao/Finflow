@@ -13,6 +13,7 @@ public record GoalResponseDTO(
         BigDecimal currentAmount,
         LocalDate targetDate,
         String status,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        boolean archived
 ) {
 }

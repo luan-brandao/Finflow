@@ -1,77 +1,116 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Bell, CreditCard, Target } from 'lucide-react'
 import Logo from '../components/Logo'
+import FlowBackground from '../components/FlowBackground'
+
+const features = [
+  {
+    icon: Target,
+    title: 'Metas de poupança',
+    text: 'Acompanhe o progresso aporte a aporte e receba um alerta ao atingir o objetivo.',
+  },
+  {
+    icon: CreditCard,
+    title: 'Cartões e faturas',
+    text: 'Limite, vencimento e pagamento sob controle, sem surpresa no fechamento.',
+  },
+  {
+    icon: Bell,
+    title: 'Alertas inteligentes',
+    text: 'Orçamento estourando, fatura vencendo, meta parada: o Finflow avisa antes.',
+  },
+]
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-[#F9F9FB] text-slate-900 flex flex-col font-sans">
-      
-      {/* Top Bar Contract (Exactly 3 zones: Brand - Nav Links - Primary Actions) */}
-      <header className="border-b border-slate-100 px-6 py-4 flex items-center justify-between bg-white/80 backdrop-blur-md sticky top-0 z-50">
-        {/* Zone 1: Brand Wordmark & Emblem */}
-        <div className="flex items-center">
-          <Logo className="w-8 h-8" showText={true} textSize="text-lg" />
-        </div>
-
-        {/* Zone 2: unboxed nav links */}
-        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-500">
-          <Link to="/sobre" className="hover:text-indigo-600 transition-colors whitespace-nowrap">Sobre o Projeto</Link>
-        </nav>
-
-        {/* Zone 3: 1-2 primary actions */}
-        <div className="flex items-center gap-4">
-          <Link 
-            to="/login" 
-            className="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap"
-          >
-            Entrar
-          </Link>
-          <Link 
-            to="/register" 
-            className="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 rounded-lg shadow-sm hover:shadow-indigo-500/10 transition-all duration-200 whitespace-nowrap"
-          >
-            Criar conta
-          </Link>
+    <div className="flex min-h-screen flex-col bg-slate-50 font-sans text-slate-600">
+      <header className="sticky top-0 z-50 border-b border-slate-200/70 bg-white/80 backdrop-blur-md">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-4">
+          <Logo className="h-8 w-8" showText textSize="text-lg" textColor="text-slate-950" />
+          <nav className="hidden items-center gap-6 text-sm font-medium text-slate-500 md:flex">
+            <Link to="/sobre" className="transition-colors hover:text-slate-950">
+              Sobre o projeto
+            </Link>
+          </nav>
+          <div className="flex items-center gap-3">
+            <Link to="/login" className="text-sm font-medium text-slate-600 transition-colors hover:text-slate-950">
+              Entrar
+            </Link>
+            <Link to="/register" className="btn-primary px-4 py-2 text-sm">
+              Criar conta
+            </Link>
+          </div>
         </div>
       </header>
 
-      {/* Main Content Area */}
-      <main className="flex-1 flex flex-col justify-center py-20 md:py-32">
-        {/* Hero Section */}
-        <section className="px-6 max-w-5xl mx-auto w-full text-center space-y-10">
-          <h1 className="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight text-slate-950 leading-[1.1] max-w-4xl mx-auto">
-            Organização financeira pessoal sem complicação.
+      <main className="relative flex-1 overflow-hidden">
+        <FlowBackground />
+        <section className="relative mx-auto w-full max-w-6xl px-6 pb-16 pt-16 text-center sm:pt-24">
+          <h1 className="mx-auto max-w-3xl text-4xl font-bold leading-[1.1] tracking-tight text-slate-950 sm:text-6xl">
+            Suas finanças em fluxo, sem planilha.
           </h1>
-          
-          <p className="text-slate-500 text-lg sm:text-xl md:text-2xl max-w-3xl mx-auto leading-relaxed text-balance font-normal">
-            O Finflow é uma plataforma simplificada de finanças pessoais. Registre seus lançamentos de forma limpa, acompanhe despesas, configure limites de cartões de crédito e controle metas de poupança sob uma perspectiva visual calma e objetiva.
+          <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-slate-500">
+            Receitas, despesas, cartões e metas num lugar só — com alertas quando algo sai do planejado.
           </p>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-6">
-            <Link 
-              to="/register" 
-              className="w-full sm:w-auto px-8 py-4 bg-slate-950 hover:bg-slate-900 text-white font-semibold rounded-xl text-base shadow-lg shadow-slate-900/10 hover:shadow-indigo-500/5 transition-all duration-200 flex items-center justify-center gap-2 group"
-            >
+          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Link to="/register" className="btn-primary group w-full px-7 py-3.5 text-base sm:w-auto">
               <span>Começar gratuitamente</span>
-              <ArrowRight className="w-5 h-5 group-hover:translate-x-0.5 transition-transform" />
+              <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-0.5" />
             </Link>
-            <Link 
-              to="/login" 
-              className="w-full sm:w-auto px-8 py-4 border border-slate-200 hover:bg-slate-50 text-slate-800 bg-white font-semibold rounded-xl text-base transition-all duration-200 shadow-sm"
-            >
+            <Link to="/login" className="btn-secondary w-full px-7 py-3.5 text-base sm:w-auto">
               Acessar minha conta
             </Link>
           </div>
         </section>
+
+        <section className="relative mx-auto w-full max-w-6xl px-6 pb-20">
+          <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-brand-700 via-brand-600 to-emerald-600 p-6 shadow-[0_24px_60px_rgba(79,70,229,0.25)] sm:p-10">
+            <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-white/10 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-emerald-300/20 blur-3xl" />
+
+            <div className="relative grid gap-4 sm:grid-cols-3">
+              <div className="rounded-2xl bg-white p-5 shadow-sm">
+                <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Saldo do mês</p>
+                <p className="mt-2 text-3xl font-bold tracking-tight text-slate-950">R$ 4.280</p>
+                <p className="mt-2 text-sm font-medium text-positive-600">+12% vs. mês anterior</p>
+              </div>
+              <div className="rounded-2xl bg-white p-5 shadow-sm">
+                <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Reserva de emergência</p>
+                <p className="mt-2 text-3xl font-bold tracking-tight text-slate-950">68%</p>
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-full w-[68%] rounded-full bg-gradient-to-r from-brand-600 to-emerald-500" />
+                </div>
+                <p className="mt-2 text-sm text-slate-500">R$ 10.200 de R$ 15.000</p>
+              </div>
+              <div className="rounded-2xl bg-white p-5 shadow-sm">
+                <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Próxima fatura</p>
+                <p className="mt-2 text-3xl font-bold tracking-tight text-slate-950">R$ 1.940</p>
+                <p className="mt-2 text-sm text-slate-500">Vence em 6 dias · limite ok</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="relative mx-auto grid w-full max-w-6xl gap-4 px-6 pb-24 sm:grid-cols-3">
+          {features.map((feature) => {
+            const Icon = feature.icon
+            return (
+              <article key={feature.title} className="card card-hover p-6">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <h2 className="mt-4 text-base font-semibold text-slate-950">{feature.title}</h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-500">{feature.text}</p>
+              </article>
+            )
+          })}
+        </section>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-slate-100 bg-white px-6 py-10 text-center sm:text-left">
-        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <Logo className="w-6 h-6" showText={true} textSize="text-sm" />
-          <div className="flex gap-6 text-xs font-mono text-slate-400">
-            <span>&copy; {new Date().getFullYear()} Finflow.</span>
-          </div>
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-4 px-6 py-8 sm:flex-row">
+          <Logo className="h-6 w-6" showText textSize="text-sm" textColor="text-slate-950" />
+          <p className="text-xs text-slate-400">© {new Date().getFullYear()} Finflow · Controle financeiro pessoal</p>
         </div>
       </footer>
     </div>

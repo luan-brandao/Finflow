@@ -113,19 +113,19 @@ public class UserService {
                         )
                 );
 
-        if (!passwordEncoder.matches(
-                userUpdateDTO.currentPassword(),
-                user.getPassword()
-        )) {
-            throw new InvalidCredentialsException(
-                    "Senha atual incorreta"
-            );
-        }
-
         user.setName(userUpdateDTO.name());
 
         if (userUpdateDTO.newPassword() != null
                 && !userUpdateDTO.newPassword().isBlank()) {
+            if (userUpdateDTO.currentPassword() == null
+                    || !passwordEncoder.matches(
+                            userUpdateDTO.currentPassword(),
+                            user.getPassword()
+                    )) {
+                throw new InvalidCredentialsException(
+                        "Senha atual incorreta"
+                );
+            }
             user.setPassword(
                     passwordEncoder.encode(
                             userUpdateDTO.newPassword()

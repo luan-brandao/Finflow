@@ -102,6 +102,9 @@ public class FinanceScheduler {
         LocalDate today = LocalDate.now();
 
         for (Goal g : activeGoals) {
+            if (g.getArchivedAt() != null) {
+                continue;
+            }
             BigDecimal current = g.getCurrentAmount() != null ? g.getCurrentAmount() : BigDecimal.ZERO;
             BigDecimal target = g.getTargetAmount() != null ? g.getTargetAmount() : BigDecimal.ZERO;
 
@@ -152,6 +155,9 @@ public class FinanceScheduler {
         LocalDate today = LocalDate.now();
 
         for (Goal g : activeGoals) {
+            if (g.getArchivedAt() != null) {
+                continue;
+            }
             List<Transaction> goalTxs = transactionRepository.findByGoalId(g.getId());
             
             long countThisMonth = goalTxs.stream()

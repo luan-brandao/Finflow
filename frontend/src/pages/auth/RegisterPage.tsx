@@ -1,7 +1,8 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle, User as UserIcon, CheckCircle2, ArrowLeft } from 'lucide-react'
+import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle, User as UserIcon, CheckCircle2 } from 'lucide-react'
 import Logo from '../../components/Logo'
+import AuthShell from '../../components/AuthShell'
 import authService from '../../services/authService'
 import axios from 'axios'
 
@@ -143,57 +144,39 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0B1220] flex flex-col justify-between p-6 antialiased font-sans text-slate-300">
-
-      {/* Header */}
-      <header className="max-w-6xl w-full mx-auto flex items-center justify-between pb-4 border-b border-slate-900">
-        <Link to="/">
-          <Logo className="w-8 h-8" showText={true} textSize="text-lg" textColor="text-white" />
-        </Link>
-        <Link 
-          to="/login" 
-          className="text-xs font-bold text-slate-400 hover:text-white flex items-center gap-1.5 transition-colors"
-        >
-          <span>Já tenho conta</span>
-          <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
-        </Link>
-      </header>
-
-      {/* Centered Form Workspace */}
-      <div className="flex-1 flex items-center justify-center py-10">
-        <div className="w-full max-w-md bg-[#111827] border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl">
+    <AuthShell side="right">
           
           {/* Logo & Headline */}
           <div className="text-center space-y-3 mb-8">
             <div className="flex justify-center select-none">
               <Logo className="w-12 h-12" showText={false} />
             </div>
-            <h2 className="text-2xl font-extrabold tracking-tight text-white">
+            <h2 className="text-2xl font-bold tracking-tight text-slate-950">
               Criar sua conta
             </h2>
-            <p className="text-slate-400 text-sm max-w-xs mx-auto leading-relaxed">
+            <p className="text-slate-500 text-sm max-w-xs mx-auto leading-relaxed">
               Comece a organizar suas finanças hoje mesmo de forma simples e livre.
             </p>
           </div>
 
           {/* Success Box */}
           {successMsg && (
-            <div className="mb-6 p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-xl flex gap-3 text-emerald-200 animate-fade-in" role="alert">
+            <div className="mb-6 p-4 bg-positive-50 border border-emerald-200 rounded-xl flex gap-3 text-positive-700" role="alert">
               <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
               <div className="text-xs font-semibold">
-                <p className="font-extrabold text-emerald-100">Conta Criada!</p>
-                <p className="text-emerald-300 mt-0.5 leading-relaxed">{successMsg}</p>
+                <p className="font-semibold text-positive-700">Conta Criada!</p>
+                <p className="text-positive-600 mt-0.5 leading-relaxed">{successMsg}</p>
               </div>
             </div>
           )}
 
           {/* Error Box */}
           {generalError && (
-            <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-xl flex gap-3 text-red-200 animate-fade-in" role="alert">
+            <div className="mb-6 p-4 bg-negative-50 border border-rose-200 rounded-xl flex gap-3 text-negative-700" role="alert">
               <AlertCircle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
               <div className="text-xs font-semibold">
-                <p className="font-extrabold text-red-100">Erro ao cadastrar</p>
-                <p className="text-red-300 mt-0.5 leading-relaxed">{generalError}</p>
+                <p className="font-semibold text-negative-700">Erro ao cadastrar</p>
+                <p className="text-negative-600 mt-0.5 leading-relaxed">{generalError}</p>
               </div>
             </div>
           )}
@@ -204,11 +187,11 @@ export default function RegisterPage() {
             {/* Name Input */}
             <div className="space-y-1.5">
               <div className="flex justify-between items-center select-none">
-                <label htmlFor="name" className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                <label htmlFor="name" className="text-sm font-medium text-slate-700">
                   Nome completo
                 </label>
                 {nameError && (
-                  <span className="text-[11px] font-semibold text-red-500 animate-fade-in">
+                  <span className="text-xs font-medium text-negative-600">
                     {nameError}
                   </span>
                 )}
@@ -225,10 +208,10 @@ export default function RegisterPage() {
                   onChange={handleNameChange}
                   disabled={isLoading}
                   placeholder="Seu nome completo"
-                  className={`w-full text-sm pl-10 pr-4 py-2.5 bg-[#1F2937] border rounded-xl outline-none transition-all duration-200 text-white placeholder-slate-500 ${
+                  className={`input pl-10 pr-4 ${
                     nameError 
-                      ? 'border-red-500 focus:border-red-400 focus:ring-4 focus:ring-red-950/40' 
-                      : 'border-slate-800 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-950/40 font-semibold'
+                      ? 'border-rose-300 focus:border-negative-600 focus:ring-rose-100' 
+                      : ''
                   }`}
                   aria-invalid={nameError ? 'true' : 'false'}
                 />
@@ -238,11 +221,11 @@ export default function RegisterPage() {
             {/* Email Input */}
             <div className="space-y-1.5">
               <div className="flex justify-between items-center select-none">
-                <label htmlFor="email" className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                <label htmlFor="email" className="text-sm font-medium text-slate-700">
                   E-mail
                 </label>
                 {emailError && (
-                  <span className="text-[11px] font-semibold text-red-500 animate-fade-in">
+                  <span className="text-xs font-medium text-negative-600">
                     {emailError}
                   </span>
                 )}
@@ -259,10 +242,10 @@ export default function RegisterPage() {
                   onChange={handleEmailChange}
                   disabled={isLoading}
                   placeholder="Seu melhor e-mail"
-                  className={`w-full text-sm pl-10 pr-4 py-2.5 bg-[#1F2937] border rounded-xl outline-none transition-all duration-200 text-white placeholder-slate-500 ${
+                  className={`input pl-10 pr-4 ${
                     emailError 
-                      ? 'border-red-500 focus:border-red-400 focus:ring-4 focus:ring-red-950/40' 
-                      : 'border-slate-800 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-950/40 font-semibold'
+                      ? 'border-rose-300 focus:border-negative-600 focus:ring-rose-100' 
+                      : ''
                   }`}
                   aria-invalid={emailError ? 'true' : 'false'}
                 />
@@ -272,11 +255,11 @@ export default function RegisterPage() {
             {/* Password Input */}
             <div className="space-y-1.5">
               <div className="flex justify-between items-center select-none">
-                <label htmlFor="password" className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                <label htmlFor="password" className="text-sm font-medium text-slate-700">
                   Senha
                 </label>
                 {passwordError && (
-                  <span className="text-[11px] font-semibold text-red-500 animate-fade-in">
+                  <span className="text-xs font-medium text-negative-600">
                     {passwordError}
                   </span>
                 )}
@@ -293,10 +276,10 @@ export default function RegisterPage() {
                   onChange={handlePasswordChange}
                   disabled={isLoading}
                   placeholder="No mínimo 6 caracteres"
-                  className={`w-full text-sm pl-10 pr-10 py-2.5 bg-[#1F2937] border rounded-xl outline-none transition-all duration-200 text-white placeholder-slate-500 ${
+                  className={`input pl-10 pr-10 ${
                     passwordError 
-                      ? 'border-red-500 focus:border-red-400 focus:ring-4 focus:ring-red-950/40' 
-                      : 'border-slate-800 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-950/40 font-semibold'
+                      ? 'border-rose-300 focus:border-negative-600 focus:ring-rose-100' 
+                      : ''
                   }`}
                   aria-invalid={passwordError ? 'true' : 'false'}
                 />
@@ -304,7 +287,7 @@ export default function RegisterPage() {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   disabled={isLoading}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-500 hover:text-slate-300 transition-colors"
+                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-700 transition-colors"
                   aria-label={showPassword ? 'Esconder senha' : 'Mostrar senha'}
                 >
                   {showPassword ? <EyeOff className="w-4.5 h-4.5" /> : <Eye className="w-4.5 h-4.5" />}
@@ -315,11 +298,11 @@ export default function RegisterPage() {
             {/* Confirm Password Input */}
             <div className="space-y-1.5">
               <div className="flex justify-between items-center select-none">
-                <label htmlFor="confirmPassword" className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                <label htmlFor="confirmPassword" className="text-sm font-medium text-slate-700">
                   Confirmar senha
                 </label>
                 {confirmPasswordError && (
-                  <span className="text-[11px] font-semibold text-red-500 animate-fade-in">
+                  <span className="text-xs font-medium text-negative-600">
                     {confirmPasswordError}
                   </span>
                 )}
@@ -336,10 +319,10 @@ export default function RegisterPage() {
                   onChange={handleConfirmPasswordChange}
                   disabled={isLoading}
                   placeholder="Digite sua senha novamente"
-                  className={`w-full text-sm pl-10 pr-10 py-2.5 bg-[#1F2937] border rounded-xl outline-none transition-all duration-200 text-white placeholder-slate-500 ${
+                  className={`input pl-10 pr-10 ${
                     confirmPasswordError 
-                      ? 'border-red-500 focus:border-red-400 focus:ring-4 focus:ring-red-950/40' 
-                      : 'border-slate-800 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-950/40 font-semibold'
+                      ? 'border-rose-300 focus:border-negative-600 focus:ring-rose-100' 
+                      : ''
                   }`}
                   aria-invalid={confirmPasswordError ? 'true' : 'false'}
                 />
@@ -347,7 +330,7 @@ export default function RegisterPage() {
                   type="button"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                   disabled={isLoading}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-500 hover:text-slate-300 transition-colors"
+                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-700 transition-colors"
                   aria-label={showConfirmPassword ? 'Esconder confirmação' : 'Mostrar confirmação'}
                 >
                   {showConfirmPassword ? <EyeOff className="w-4.5 h-4.5" /> : <Eye className="w-4.5 h-4.5" />}
@@ -359,7 +342,7 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold rounded-xl text-xs transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-50 select-none shadow-md shadow-indigo-600/10"
+              className="btn-primary w-full py-3 text-sm"
             >
               {isLoading ? (
                 <>
@@ -374,30 +357,18 @@ export default function RegisterPage() {
           </form>
 
           {/* Already have account link */}
-          <div className="pt-6 border-t border-slate-800 mt-6 text-center select-none animate-fade-in">
-            <p className="text-xs text-slate-400 font-medium">
+          <div className="pt-6 border-t border-slate-200 mt-6 text-center select-none animate-fade-in">
+            <p className="text-sm text-slate-500">
               Já tem uma conta?{' '}
               <Link 
                 to="/login" 
-                className="text-indigo-400 hover:text-indigo-300 font-bold transition-colors ml-0.5"
+                className="text-brand-600 hover:text-brand-700 font-semibold transition-colors ml-0.5"
               >
                 Acessar conta
               </Link>
             </p>
           </div>
 
-        </div>
-      </div>
-
-      {/* Footer */}
-      <footer className="max-w-6xl w-full mx-auto text-center border-t border-slate-900 pt-4 flex flex-col sm:flex-row justify-between items-center gap-2 text-[11px] text-slate-500 font-mono tracking-wide uppercase select-none">
-        <span>&copy; {new Date().getFullYear()} Finflow. Painel pessoal de investimentos.</span>
-        <div className="flex gap-4">
-          <a href="#privacy" className="hover:text-slate-400 transition-colors">Privacidade</a>
-          <a href="#terms" className="hover:text-slate-400 transition-colors">Termos</a>
-        </div>
-      </footer>
-
-    </div>
+    </AuthShell>
   )
 }

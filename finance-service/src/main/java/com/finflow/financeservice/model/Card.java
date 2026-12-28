@@ -49,4 +49,7 @@ public class Card {
     protected void onUpdate() {
         updatedAt = LocalDateTime.now();
     }
+
+    @Column(name = "archived_at")
+    private LocalDateTime archivedAt;
 }

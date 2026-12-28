@@ -10,6 +10,7 @@ import com.finflow.financeservice.mapper.TransactionMapper;
 import com.finflow.financeservice.model.Transaction;
 import com.finflow.financeservice.repository.CategoryRepository;
 import com.finflow.financeservice.repository.TransactionRepository;
+import com.finflow.financeservice.repository.CardInvoiceRepository;
 import com.finflow.financeservice.repository.CardRepository;
 import com.finflow.financeservice.repository.GoalRepository;
 import com.finflow.financeservice.security.AuthenticatedUserProvider;
@@ -39,6 +40,7 @@ public class TransactionService {
     private final GoalRepository goalRepository;
     private final EventPublisherService eventPublisherService;
     private final CategoryBudgetRepository categoryBudgetRepository;
+    private final CardInvoiceRepository cardInvoiceRepository;
     private final AuthenticatedUserProvider authenticatedUserProvider;
 
     @Transactional
@@ -46,11 +48,12 @@ public class TransactionService {
 
         UUID userId = authenticatedUserProvider.getUserId();
 
-        validateCategory(request.categoryId(), userId);
-        validateCard(request.cardId(), request.type(), userId);
-        validateGoal(request.goalId(), userId);
+        validateCategory(request.categoryId(), userId, false);
+        validateCard(request.cardId(), request.type(), userId, false);
+        validateGoal(request.goalId(), userId, false);
         validateGoalWithdrawal(request.goalId(), request.type(), request.amount(), null, userId);
         validateCardLimit(request.cardId(), request.type(), request.amount(), null, userId);
+        validateInvoiceOpen(request.cardId(), request.date());
 
         Transaction transaction = new Transaction();
 
@@ -107,11 +110,16 @@ public class TransactionService {
 
         Transaction transaction = findUserTransaction(id, userId);
 
-        validateCategory(request.categoryId(), userId);
-        validateCard(request.cardId(), request.type(), userId);
-        validateGoal(request.goalId(), userId);
+        validateInvoiceOpen(transaction.getCardId(), transaction.getDate());
+        validateCategory(request.categoryId(), userId,
+                request.categoryId().equals(transaction.getCategoryId()));
+        validateCard(request.cardId(), request.type(), userId,
+                request.cardId() != null && request.cardId().equals(transaction.getCardId()));
+        validateGoal(request.goalId(), userId,
+                request.goalId() != null && request.goalId().equals(transaction.getGoalId()));
         validateGoalWithdrawal(request.goalId(), request.type(), request.amount(), id, userId);
         validateCardLimit(request.cardId(), request.type(), request.amount(), id, userId);
+        validateInvoiceOpen(request.cardId(), request.date());
 
         UUID oldGoalId = transaction.getGoalId();
         BigDecimal oldAmount = transaction.getAmount();
@@ -145,6 +153,8 @@ public class TransactionService {
 
         Transaction transaction = findUserTransaction(id, userId);
 
+        validateInvoiceOpen(transaction.getCardId(), transaction.getDate());
+
         UUID goalId = transaction.getGoalId();
         BigDecimal amount = transaction.getAmount();
         TransactionType type = transaction.getType();
@@ -156,7 +166,8 @@ public class TransactionService {
 
     private void validateCategory(
             UUID categoryId,
-            UUID userId
+            UUID userId,
+            boolean allowArchived
     ) {
 
         var category = categoryRepository
@@ -166,6 +177,11 @@ public class TransactionService {
                                 "Categoria não encontrada."
                         )
                 );
+
+        if (!allowArchived && category.getArchivedAt() != null) {
+            throw new IllegalArgumentException(
+                    "Esta categoria está arquivada. Restaure ela para usar em novos lançamentos.");
+        }
 
         if (category.isDefault()) {
             return;
@@ -181,7 +197,8 @@ public class TransactionService {
     private void validateCard(
             UUID cardId,
             TransactionType type,
-            UUID userId
+            UUID userId,
+            boolean allowArchived
     ) {
         if (cardId == null) {
             return;
@@ -206,6 +223,22 @@ public class TransactionService {
                     "Você não tem acesso a este cartão de crédito."
             );
         }
+
+        if (!allowArchived && card.getArchivedAt() != null) {
+            throw new IllegalArgumentException(
+                    "Este cartão está arquivado. Restaure ele para usar em novos lançamentos.");
+        }
+    }
+
+    private void validateInvoiceOpen(UUID cardId, java.time.LocalDate date) {
+        if (cardId == null || date == null) {
+            return;
+        }
+        cardInvoiceRepository.findByCardIdAndYearAndMonth(cardId, date.getYear(), date.getMonthValue())
+                .ifPresent(invoice -> {
+                    throw new IllegalArgumentException(
+                            "A fatura deste período já foi fechada. Lançamentos dela não podem ser criados, editados ou apagados.");
+                });
     }
 
     private void validateCardLimit(
@@ -260,7 +293,7 @@ public class TransactionService {
                 );
     }
 
-    private void validateGoal(UUID goalId, UUID userId) {
+    private void validateGoal(UUID goalId, UUID userId, boolean allowArchived) {
         if (goalId == null) {
             return;
         }
@@ -268,6 +301,10 @@ public class TransactionService {
                 .orElseThrow(() -> new ResourceNotFoundException("Meta não encontrada."));
         if (!goal.getUserId().equals(userId)) {
             throw new AccessDeniedException("Você não tem acesso a esta meta.");
+        }
+        if (!allowArchived && goal.getArchivedAt() != null) {
+            throw new IllegalArgumentException(
+                    "Esta meta está arquivada. Restaure ela para usar em novos lançamentos.");
         }
     }
 

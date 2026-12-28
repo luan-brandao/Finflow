@@ -1,593 +1,470 @@
-import { useEffect, useState } from 'react'
-import { 
-  CreditCard, 
-  Plus, 
-  Edit2, 
-  Trash2, 
-  Loader2, 
-  AlertCircle, 
-  Check, 
-  X,
-  Wallet
-} from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { AlertCircle, Check, CreditCard, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react'
 import Layout from '../../components/Layout'
-import cardService from '../../services/cardService'
 import ConfirmModal from '../../components/ConfirmModal'
-import type { Card } from '../../types'
+import cardService from '../../services/cardService'
+import type { Card, CardInvoice } from '../../types'
+
+const monthNames = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+]
+
+function formatCurrency(value: number) {
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value)
+}
+
+function invoiceStatus(invoice: CardInvoice) {
+  if (invoice.status === 'PAID') return { label: 'Paga', className: 'badge-positive' }
+  if (invoice.status === 'CLOSED') return { label: 'Fechada', className: 'badge-warning' }
+  return { label: 'Aberta', className: 'badge-brand' }
+}
 
 export default function CardsPage() {
   const [cards, setCards] = useState<Card[]>([])
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [invoices, setInvoices] = useState<CardInvoice[]>([])
   const [loading, setLoading] = useState(true)
+  const [invoicesLoading, setInvoicesLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
-  // Form states for creating/editing
-  const [isFormOpen, setIsFormOpen] = useState(false)
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [formOpen, setFormOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
-
-  // Confirmation state
-  const [deleteId, setDeleteId] = useState<string | null>(null)
-  
   const [name, setName] = useState('')
   const [limit, setLimit] = useState('')
   const [dueDay, setDueDay] = useState('10')
+  const [formError, setFormError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [actingInvoice, setActingInvoice] = useState<string | null>(null)
 
-  // Invoice management states
-  const [selectedCard, setSelectedCard] = useState<Card | null>(null)
-  const [invoices, setInvoices] = useState<any[]>([])
-  const [invoicesLoading, setInvoicesLoading] = useState(false)
+  const selected = cards.find((card) => card.id === selectedId) ?? null
+  const activeCards = cards.filter((card) => !card.archived)
+  const archivedCards = cards.filter((card) => card.archived)
 
-  // Load cards from API
-  const loadCards = async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const data = await cardService.findAll()
-      setCards(data)
-      if (data.length > 0) {
-        // Keep selected card reference updated or select the first one by default
-        if (selectedCard) {
-          const updated = data.find(c => c.id === selectedCard.id)
-          if (updated) {
-            setSelectedCard(updated)
-            // Refresh its invoices too
-            const invs = await cardService.getInvoices(updated.id)
-            setInvoices(invs)
-          } else {
-            setSelectedCard(data[0])
-            const invs = await cardService.getInvoices(data[0].id)
-            setInvoices(invs)
-          }
-        } else {
-          setSelectedCard(data[0])
-          const invs = await cardService.getInvoices(data[0].id)
-          setInvoices(invs)
-        }
-      } else {
-        setSelectedCard(null)
-        setInvoices([])
-      }
-    } catch (err: any) {
-      console.error(err)
-      setError('Erro ao carregar seus cartões de crédito.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const fetchInvoices = async (cardId: string) => {
+  const loadInvoices = useCallback(async (cardId: string) => {
     setInvoicesLoading(true)
     try {
-      const data = await cardService.getInvoices(cardId)
-      setInvoices(data)
-    } catch (err) {
-      console.error(err)
+      setInvoices(await cardService.getInvoices(cardId))
+    } catch {
+      setInvoices([])
     } finally {
       setInvoicesLoading(false)
     }
-  }
-
-  const handleCloseInvoice = async (cardId: string, year: number, month: number) => {
-    setError('')
-    setSuccess('')
-    try {
-      await cardService.closeInvoice(cardId, year, month)
-      setSuccess('Fatura fechada com sucesso! O estado para pagamento futuro foi preparado.')
-      await fetchInvoices(cardId)
-      const data = await cardService.findAll()
-      setCards(data)
-      const updated = data.find(c => c.id === cardId)
-      if (updated) setSelectedCard(updated)
-    } catch (err: any) {
-      console.error(err)
-      setError(err.response?.data?.message || 'Erro ao fechar a fatura.')
-    }
-  }
-
-  const handlePayInvoice = async (cardId: string, invoiceId: string) => {
-    setError('')
-    setSuccess('')
-    try {
-      await cardService.payInvoice(cardId, invoiceId)
-      setSuccess('Fatura paga com sucesso! O limite de crédito foi restabelecido.')
-      await fetchInvoices(cardId)
-      const data = await cardService.findAll()
-      setCards(data)
-      const updated = data.find(c => c.id === cardId)
-      if (updated) setSelectedCard(updated)
-    } catch (err: any) {
-      console.error(err)
-      setError(err.response?.data?.message || 'Erro ao realizar pagamento da fatura.')
-    }
-  }
-
-  useEffect(() => {
-    loadCards()
   }, [])
 
-  const handleOpenCreate = () => {
+  const load = useCallback(async (keepSelected?: string | null) => {
+    setLoading(true)
+    setError('')
+    try {
+      const data = await cardService.findAll(true)
+      setCards(data)
+      const nextId = keepSelected && data.some((card) => card.id === keepSelected) ? keepSelected : data.find((card) => !card.archived)?.id ?? data[0]?.id ?? null
+      setSelectedId(nextId)
+      if (nextId) await loadInvoices(nextId)
+      else setInvoices([])
+    } catch {
+      setError('Não foi possível carregar seus cartões.')
+    } finally {
+      setLoading(false)
+    }
+  }, [loadInvoices])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  async function selectCard(cardId: string) {
+    setSelectedId(cardId)
+    await loadInvoices(cardId)
+  }
+
+  function openCreate() {
     setEditingId(null)
     setName('')
     setLimit('')
     setDueDay('10')
-    setIsFormOpen(true)
-    setError('')
-    setSuccess('')
+    setFormError('')
+    setFormOpen(true)
   }
 
-  const handleOpenEdit = (card: Card) => {
+  function openEdit(card: Card) {
     setEditingId(card.id)
     setName(card.name)
-    setLimit(card.limit.toString())
-    setDueDay(card.dueDay.toString())
-    setIsFormOpen(true)
-    setError('')
-    setSuccess('')
+    setLimit(String(card.limit))
+    setDueDay(String(card.dueDay))
+    setFormError('')
+    setFormOpen(true)
   }
 
-  const handleCloseForm = () => {
-    setIsFormOpen(false)
-    setEditingId(null)
-  }
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!name.trim() || !limit) {
-      setError('Todos os campos são obrigatórios.')
+    setFormError('')
+    const numericLimit = parseFloat(limit.replace(',', '.'))
+    const numericDueDay = parseInt(dueDay, 10)
+    if (!name.trim()) {
+      setFormError('Dê um nome para o cartão.')
       return
     }
-
-    const numericLimit = parseFloat(limit)
-    if (isNaN(numericLimit) || numericLimit < 0) {
-      setError('O limite de crédito deve ser um valor válido.')
+    if (Number.isNaN(numericLimit) || numericLimit <= 0) {
+      setFormError('Informe um limite válido, maior que zero.')
       return
     }
-
-    const numericDueDay = parseInt(dueDay)
-    if (isNaN(numericDueDay) || numericDueDay < 1 || numericDueDay > 31) {
-      setError('O dia de vencimento da fatura deve ser entre 1 e 31.')
+    if (Number.isNaN(numericDueDay) || numericDueDay < 1 || numericDueDay > 31) {
+      setFormError('O dia de vencimento precisa estar entre 1 e 31.')
       return
     }
-
-    setError('')
-    setSuccess('')
-    setIsSubmitting(true)
-
+    setSubmitting(true)
     try {
       if (editingId) {
-        await cardService.update(editingId, {
-          name: name.trim(),
-          creditLimit: numericLimit,
-          dueDay: numericDueDay
-        })
-        setSuccess('Cartão de crédito atualizado com sucesso!')
+        await cardService.update(editingId, { name: name.trim(), creditLimit: numericLimit, dueDay: numericDueDay })
+        setSuccess('Cartão atualizado.')
       } else {
-        await cardService.create({
-          name: name.trim(),
-          creditLimit: numericLimit,
-          dueDay: numericDueDay
-        })
-        setSuccess('Novo cartão de crédito cadastrado com sucesso!')
+        await cardService.create({ name: name.trim(), creditLimit: numericLimit, dueDay: numericDueDay })
+        setSuccess('Cartão cadastrado.')
       }
-
-      setIsFormOpen(false)
-      await loadCards()
-      
-      // Auto clear success message
+      setFormOpen(false)
+      await load(editingId ?? selectedId)
       setTimeout(() => setSuccess(''), 4000)
     } catch (err: any) {
-      console.error(err)
-      setError(err.response?.data?.message || err.response?.data?.error || 'Erro ao salvar o cartão de crédito.')
+      setFormError(err.response?.data?.message || err.response?.data?.error || 'Não foi possível salvar o cartão.')
     } finally {
-      setIsSubmitting(false)
+      setSubmitting(false)
     }
   }
 
-  const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL'
-    }).format(val)
+  async function handleDelete() {
+    if (!deleteId) return
+    try {
+      await cardService.delete(deleteId)
+      setSuccess('Pronto. Se tinha histórico, ele foi arquivado; se nunca foi usado, foi excluído.')
+      await load(selectedId === deleteId ? null : selectedId)
+      setTimeout(() => setSuccess(''), 4000)
+    } catch (err: any) {
+      setError(err.response?.data?.message || err.response?.data?.error || 'Não foi possível excluir ou arquivar o cartão.')
+    } finally {
+      setDeleteId(null)
+    }
+  }
+
+  async function handleRestore(id: string) {
+    try {
+      await cardService.restore(id)
+      setSuccess('Cartão restaurado.')
+      await load(id)
+      setTimeout(() => setSuccess(''), 4000)
+    } catch (err: any) {
+      setError(err.response?.data?.message || err.response?.data?.error || 'Não foi possível restaurar o cartão.')
+    }
+  }
+
+  async function handleCloseInvoice(invoice: CardInvoice) {
+    setActingInvoice(`close-${invoice.year}-${invoice.month}`)
+    setError('')
+    setSuccess('')
+    try {
+      await cardService.closeInvoice(invoice.cardId, invoice.year, invoice.month)
+      setSuccess(`Fatura de ${monthNames[invoice.month - 1]} fechada.`)
+      await load(selectedId)
+      window.dispatchEvent(new CustomEvent('notification-refresh'))
+    } catch (err: any) {
+      setError(err.response?.data?.message || err.response?.data?.error || 'Não foi possível fechar a fatura.')
+    } finally {
+      setActingInvoice(null)
+    }
+  }
+
+  async function handlePayInvoice(invoice: CardInvoice) {
+    if (!invoice.id) return
+    setActingInvoice(invoice.id)
+    setError('')
+    setSuccess('')
+    try {
+      await cardService.payInvoice(invoice.cardId, invoice.id)
+      setSuccess(`Fatura de ${monthNames[invoice.month - 1]} paga. Limite restabelecido.`)
+      await load(selectedId)
+      window.dispatchEvent(new CustomEvent('notification-refresh'))
+    } catch (err: any) {
+      setError(err.response?.data?.message || err.response?.data?.error || 'Não foi possível pagar a fatura.')
+    } finally {
+      setActingInvoice(null)
+    }
   }
 
   return (
     <Layout>
-      <div className="space-y-10 animate-fade-in max-w-6xl mx-auto">
-        
-        {/* Title */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800/80 pb-6">
+      <div className="app-page">
+        <div className="page-header">
           <div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Cartões de Crédito</h1>
-            <p className="text-slate-400 dark:text-slate-500 text-sm mt-1.5 font-medium">Cadastre e gerencie seus cartões e controle o limite disponível.</p>
+            <h1 className="page-title">Cartões</h1>
+            <p className="page-subtitle">Limite, uso e faturas dos seus cartões de crédito.</p>
           </div>
-          
-          <button
-            onClick={handleOpenCreate}
-            className="self-start px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold rounded-xl text-xs transition-all duration-200 flex items-center justify-center gap-2 shadow-md shadow-indigo-500/10 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Cadastrar Cartão</span>
+          <button type="button" onClick={openCreate} className="btn-primary">
+            <Plus className="h-4 w-4" />
+            Novo cartão
           </button>
         </div>
 
-        {/* Backend Sincronizado Indicator */}
-        <div className="p-4 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-100/50 dark:border-emerald-900/30 rounded-2xl flex items-start gap-3 animate-fade-in">
-          <Wallet className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-          <div className="text-xs text-emerald-800 dark:text-emerald-400 font-semibold leading-relaxed">
-            <span className="block font-bold">Ambiente Conectado</span>
-            <span className="block font-normal mt-0.5 opacity-90">
-              Sua carteira de cartões está totalmente conectada em tempo real ao backend do Finflow. Os limites utilizados são calculados automaticamente de forma segura com base nos lançamentos efetuados.
-            </span>
-          </div>
-        </div>
-
-        {/* Notifications */}
         {error && (
-          <div className="p-4 bg-red-50 dark:bg-red-950/20 border border-red-100/85 dark:border-red-900/30 rounded-xl flex items-start gap-3 animate-fade-in">
-            <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
-            <span className="text-xs font-semibold text-red-700 dark:text-red-400">{error}</span>
+          <div className="mb-6 flex gap-3 rounded-xl border border-negative-100 bg-negative-50 p-4 text-sm text-negative-700" role="alert">
+            <AlertCircle className="h-5 w-5 shrink-0" />
+            <p>{error}</p>
           </div>
         )}
-
         {success && (
-          <div className="p-4 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-100/85 dark:border-emerald-900/30 rounded-xl flex items-start gap-3 animate-fade-in">
-            <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">{success}</span>
+          <div className="mb-6 flex gap-3 rounded-xl border border-positive-100 bg-positive-50 p-4 text-sm text-positive-700" role="status">
+            <Check className="h-5 w-5 shrink-0" />
+            <p>{success}</p>
           </div>
         )}
 
-        {/* Edit / Create Form overlay section */}
-        {isFormOpen && (
-          <div className="bg-slate-50 dark:bg-[#1E293B] border border-indigo-100 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-sm space-y-6 animate-fade-in">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800/60 pb-4">
-              <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                {editingId ? 'Editar Limites do Cartão' : 'Cadastrar Cartão de Crédito'}
-              </h3>
-              <button
-                onClick={handleCloseForm}
-                className="p-1.5 text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
-              
-              {/* Card Name */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block">Nome do Cartão (Instituição)</label>
-                <input
-                  type="text"
-                  maxLength={50}
-                  required
-                  placeholder="Ex: Nubank, Itaú, Inter..."
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:bg-white rounded-xl outline-none transition-all font-semibold text-slate-700 dark:text-slate-250"
-                />
-              </div>
-
-              {/* Total Limit */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block">Limite de Crédito Total (R$)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  required
-                  placeholder="Ex: 5000"
-                  value={limit}
-                  onChange={(e) => setLimit(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 rounded-xl outline-none transition-all font-mono font-bold text-slate-700 dark:text-slate-200"
-                />
-              </div>
-
-              {/* Due Day */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block">Dia de Vencimento</label>
-                <input
-                  type="number"
-                  min="1"
-                  max="31"
-                  required
-                  placeholder="Ex: 10"
-                  value={dueDay}
-                  onChange={(e) => setDueDay(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 rounded-xl outline-none transition-all font-mono font-bold text-slate-700 dark:text-slate-200"
-                />
-              </div>
-
-              {/* Actions */}
-              <div className="sm:col-span-3 flex justify-end gap-3 pt-3">
-                <button
-                  type="button"
-                  onClick={handleCloseForm}
-                  disabled={isSubmitting}
-                  className="px-5 py-2.5 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-bold transition-all cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-6 py-2.5 bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-700 active:bg-slate-950 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Salvar Cartão</span>
-                </button>
-              </div>
-
-            </form>
-          </div>
-        )}
-
-        {/* Interactive Visual Cards Grid */}
         {loading ? (
-          <div className="py-24 flex flex-col items-center justify-center gap-3">
-            <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
-            <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">Buscando seus cartões de crédito...</p>
+          <div className="flex items-center justify-center py-20 text-slate-400">
+            <Loader2 className="h-6 w-6 animate-spin" />
           </div>
         ) : cards.length === 0 ? (
-          <div className="py-24 text-center text-slate-400 dark:text-slate-500 flex flex-col items-center justify-center gap-3 bg-white dark:bg-[#1E293B] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl shadow-sm animate-fade-in">
-            <CreditCard className="w-12 h-10 text-slate-300 dark:text-slate-750" />
-            <p className="text-sm font-bold">Nenhum cartão cadastrado.</p>
-            <p className="text-xs max-w-xs leading-relaxed text-slate-400 dark:text-slate-550 font-medium">Use o botão acima para cadastrar seu primeiro cartão e ter visibilidade do limite utilizado.</p>
-          </div>
+          <p className="empty-state">Nenhum cartão cadastrado ainda. Cadastre o primeiro no botão acima.</p>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {cards.map((card) => {
-              const available = card.limit - card.used
-              const percentUsed = card.limit > 0 
-                ? Math.min(100, Math.round((card.used / card.limit) * 100)) 
-                : 0
-
-              const isSelected = selectedCard?.id === card.id
-
-              // Categorize card colors organically for premium feels
-              const colors = [
-                'from-indigo-900 to-indigo-950 border-indigo-950 text-white',
-                'from-slate-900 to-slate-950 border-slate-950 text-white',
-                'from-violet-900 to-violet-950 border-violet-950 text-white',
-              ]
-              const bgClass = colors[card.name.toLowerCase().includes('nubank') ? 2 : card.name.toLowerCase().includes('itau') ? 0 : 1]
-
-              return (
-                <div 
-                  key={card.id} 
-                  onClick={() => {
-                    setSelectedCard(card)
-                    fetchInvoices(card.id)
-                  }}
-                  className={`bg-gradient-to-br ${bgClass} border rounded-2xl p-6 shadow-sm flex flex-col justify-between h-48 hover:shadow-md transition-all relative overflow-hidden group cursor-pointer ${
-                    isSelected ? 'ring-4 ring-indigo-500 ring-offset-2 dark:ring-offset-[#0B1220] scale-[1.02]' : 'hover:scale-[1.01]'
-                  }`}
-                >
-                  {/* Visual overlay chip ornament */}
-                  <div className="absolute right-6 top-6 w-10 h-8 bg-white/10 border border-white/10 rounded-lg select-none pointer-events-none flex items-center justify-center">
-                    <span className="w-6 h-5 bg-amber-400/85 rounded-sm" />
-                  </div>
-
-                  <div>
-                    <span className="text-xs font-bold uppercase tracking-widest opacity-60">Cartão de Crédito</span>
-                    <h3 className="text-xl font-extrabold tracking-tight mt-1">{card.name}</h3>
-                  </div>
-
-                  {/* Limits and Progress details */}
-                  <div className="space-y-3">
-                    <div className="flex items-end justify-between">
-                      <div>
-                        <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">Utilizado</span>
-                        <span className="block font-mono font-bold text-sm tracking-tight">{formatCurrency(card.used)}</span>
-                      </div>
-                      <div className="text-right">
-                        <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">Disponível</span>
-                        <span className="block font-mono font-extrabold text-sm tracking-tight text-emerald-400">{formatCurrency(available)}</span>
+          <>
+            <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {activeCards.map((card) => {
+                const percent = card.limit > 0 ? Math.min(100, Math.round((card.used / card.limit) * 100)) : 0
+                const available = Math.max(0, card.limit - card.used)
+                const isSelected = card.id === selectedId
+                return (
+                  <article
+                    key={card.id}
+                    onClick={() => selectCard(card.id)}
+                    className={`relative cursor-pointer overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-brand-700 via-brand-600 to-emerald-600 p-6 text-white shadow-[0_16px_40px_rgba(79,70,229,0.22)] transition-transform hover:-translate-y-0.5 ${
+                      isSelected ? 'ring-2 ring-brand-600 ring-offset-2 dark:ring-offset-slate-950' : ''
+                    }`}
+                  >
+                    <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-white/10 blur-2xl" />
+                    <div className="relative flex items-start justify-between">
+                      <CreditCard className="h-7 w-7 text-white/90" />
+                      <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
+                        <button type="button" onClick={() => openEdit(card)} className="rounded-lg p-1.5 text-white/80 transition-colors hover:bg-white/15 hover:text-white" aria-label={`Editar ${card.name}`}>
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button type="button" onClick={() => setDeleteId(card.id)} className="rounded-lg p-1.5 text-white/80 transition-colors hover:bg-white/15 hover:text-white" aria-label={`Excluir ${card.name}`}>
+                          <Trash2 className="h-4 w-4" />
+                        </button>
                       </div>
                     </div>
-
-                    {/* Progress limit bar */}
-                    <div className="space-y-1">
-                      <div className="w-full h-1.5 bg-white/15 rounded-full overflow-hidden">
-                        <div 
-                          className="h-full bg-indigo-400 rounded-full transition-all duration-500"
-                          style={{ width: `${percentUsed}%` }}
-                        />
+                    <h2 className="relative mt-8 text-lg font-semibold">{card.name}</h2>
+                    <p className="relative text-sm text-indigo-100">Vence dia {card.dueDay}</p>
+                    <div className="relative mt-6">
+                      <div className="flex items-baseline justify-between text-sm">
+                        <span className="text-indigo-100">Usado</span>
+                        <span className="font-semibold">{formatCurrency(card.used)} de {formatCurrency(card.limit)}</span>
                       </div>
-                      <div className="flex items-center justify-between text-[10px] opacity-60 font-semibold font-mono">
-                        <span>{percentUsed}% Limite Usado</span>
-                        <span>Total: {formatCurrency(card.limit)}</span>
+                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/25">
+                        <div className={`h-full rounded-full ${percent >= 90 ? 'bg-rose-300' : 'bg-white'}`} style={{ width: `${percent}%` }} />
                       </div>
+                      <p className="mt-2 text-sm text-indigo-100">
+                        {formatCurrency(available)} disponíveis · {percent}% do limite
+                      </p>
                     </div>
-                  </div>
+                  </article>
+                )
+              })}
+            </section>
 
-                  {/* Actions overlay hover bar */}
-                  <div className="absolute top-4 right-4 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity bg-white/10 backdrop-blur-md rounded-lg p-1 select-none">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        handleOpenEdit(card)
-                      }}
-                      className="p-1.5 text-white/80 hover:text-white rounded-md hover:bg-white/10 cursor-pointer"
-                      title="Editar limites"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setDeleteId(card.id)
-                      }}
-                      className="p-1.5 text-red-300 hover:text-red-450 rounded-md hover:bg-white/10 cursor-pointer"
-                      title="Excluir"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-
+            {archivedCards.length > 0 && (
+              <section className="mt-10">
+                <h2 className="text-base font-semibold text-slate-950 dark:text-white">Cartões arquivados</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Continuam nos lançamentos antigos e nos filtros, mas não aparecem em lançamento novo. As faturas antigas seguem consultáveis.
+                </p>
+                <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {archivedCards.map((card) => (
+                    <article key={card.id} className="card p-5 opacity-75">
+                      <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold text-slate-950 dark:text-white">
+                        {card.name}
+                        <span className="badge badge-neutral">Arquivado</span>
+                      </h3>
+                      <p className="mt-1 text-sm text-slate-500">Vence dia {card.dueDay} · histórico preservado</p>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <button type="button" onClick={() => selectCard(card.id)} className="btn-secondary">
+                          Ver faturas
+                        </button>
+                        <button type="button" onClick={() => handleRestore(card.id)} className="btn-secondary">
+                          Restaurar
+                        </button>
+                      </div>
+                    </article>
+                  ))}
                 </div>
-              )
-            })}
-          </div>
-        )}
-
-        {/* Selected Card Invoices History Block */}
-        {selectedCard && (
-          <div className="bg-white dark:bg-[#1E293B] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-6 sm:p-8 shadow-sm space-y-6 animate-fade-in">
-            <div className="border-b border-slate-100 dark:border-slate-800/60 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">Faturas e Histórico Mensal</h3>
-                <p className="text-xs text-slate-400 dark:text-slate-500 font-medium mt-1">Exibindo faturas do cartão: <span className="font-bold text-slate-800 dark:text-slate-200">{selectedCard.name}</span></p>
-              </div>
-              <span className="text-[10px] text-slate-400 font-bold bg-slate-100 dark:bg-slate-900 px-3 py-1 rounded-lg font-mono shrink-0 self-start sm:self-center uppercase tracking-wider">
-                Controle de Ciclo
-              </span>
-            </div>
-
-            {invoicesLoading ? (
-              <div className="py-12 flex flex-col items-center justify-center gap-2">
-                <Loader2 className="w-6 h-6 text-indigo-600 animate-spin" />
-                <p className="text-xs text-slate-400">Consultando histórico de faturas...</p>
-              </div>
-            ) : invoices.length === 0 ? (
-              <div className="py-12 text-center text-slate-400">
-                <p className="text-xs">Nenhum histórico de fatura disponível.</p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-slate-100 dark:border-slate-800/60 text-[10px] uppercase font-bold text-slate-400 tracking-wider">
-                      <th className="py-3 px-4">Período</th>
-                      <th className="py-3 px-4">Estado da Fatura</th>
-                      <th className="py-3 px-4">Vencimento</th>
-                      <th className="py-3 px-4 text-right">Valor da Fatura</th>
-                      <th className="py-3 px-4 text-center">Ações</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/40 text-xs">
-                    {invoices.map((inv, idx) => {
-                      const monthNames = [
-                        'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-                        'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
-                      ]
-                      const periodText = `${monthNames[inv.month - 1]} / ${inv.year}`
-
-                      return (
-                        <tr key={idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/10">
-                          {/* Period */}
-                          <td className="py-4 px-4 font-bold text-slate-800 dark:text-slate-200">
-                            {periodText}
-                          </td>
-
-                          {/* Status */}
-                          <td className="py-4 px-4">
-                            {inv.status === 'OPEN' && (
-                              <span className="flex items-center gap-1.5 font-bold text-xs text-blue-600 dark:text-blue-400">
-                                <span className="w-2 h-2 bg-blue-500 rounded-full animate-pulse" />
-                                <span>Aberta (Mês Atual)</span>
-                              </span>
-                            )}
-                            {inv.status === 'CLOSED' && (
-                              <div className="space-y-1">
-                                <span className="flex items-center gap-1.5 font-bold text-xs text-amber-600 dark:text-amber-500">
-                                  <span className="w-2 h-2 bg-amber-500 rounded-full animate-pulse" />
-                                  <span>Fechada (Pendente)</span>
-                                </span>
-                                <p className="text-[10px] text-amber-800 dark:text-amber-400 bg-amber-50/80 dark:bg-amber-950/25 border border-amber-100/50 dark:border-amber-900/15 p-2 rounded-lg font-semibold max-w-xs leading-normal">
-                                  Sua fatura está fechada e precisa ser paga.
-                                </p>
-                              </div>
-                            )}
-                            {inv.status === 'PAID' && (
-                              <span className="flex items-center gap-1.5 font-bold text-xs text-emerald-600 dark:text-emerald-400">
-                                <span className="w-2 h-2 bg-emerald-500 rounded-full" />
-                                <span>Paga</span>
-                              </span>
-                            )}
-                          </td>
-
-                          {/* Due Date */}
-                          <td className="py-4 px-4 font-semibold text-slate-500 dark:text-slate-400">
-                            {new Date(inv.dueDate + 'T12:00:00').toLocaleDateString('pt-BR')}
-                          </td>
-
-                          {/* Amount */}
-                          <td className="py-4 px-4 font-mono font-bold text-right text-slate-700 dark:text-slate-350">
-                            {formatCurrency(inv.amount)}
-                          </td>
-
-                          {/* Actions */}
-                          <td className="py-4 px-4 text-center">
-                            {inv.status === 'OPEN' && (
-                              <button
-                                onClick={() => handleCloseInvoice(inv.cardId, inv.year, inv.month)}
-                                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white font-bold rounded-lg text-[10px] tracking-wide uppercase transition-all cursor-pointer shadow-sm shadow-amber-500/10"
-                              >
-                                Fechar Fatura
-                              </button>
-                            )}
-                            {inv.status === 'CLOSED' && (
-                              <button
-                                onClick={() => handlePayInvoice(inv.cardId, inv.id)}
-                                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold rounded-lg text-[10px] tracking-wide uppercase transition-all cursor-pointer shadow-sm shadow-emerald-500/10 animate-pulse"
-                              >
-                                Pagar Fatura
-                              </button>
-                            )}
-                            {inv.status === 'PAID' && (
-                              <span className="text-[10px] uppercase font-bold text-emerald-500/90 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-100/50 dark:border-emerald-900/10 px-2.5 py-1 rounded-md">
-                                Liquidada
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              </section>
             )}
-          </div>
+
+            {selected && (
+              <section className="card mt-6 overflow-hidden">
+                <div className="border-b border-slate-100 p-6 dark:border-slate-800">
+                  <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold text-slate-950 dark:text-white">
+                    Faturas · {selected.name}
+                    {selected.archived && <span className="badge badge-neutral">Arquivado</span>}
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500">Feche a fatura do mês e registre o pagamento quando fizer.</p>
+                </div>
+                {invoicesLoading ? (
+                  <div className="flex items-center justify-center py-14 text-slate-400">
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                  </div>
+                ) : invoices.length === 0 ? (
+                  <p className="empty-state m-6">Nenhuma fatura por aqui ainda. Despesas no cartão geram a fatura do mês.</p>
+                ) : (
+                  <>
+                  <ul className="divide-y divide-slate-100 dark:divide-slate-800 sm:hidden">
+                    {[...invoices]
+                      .sort((a, b) => b.year - a.year || b.month - a.month)
+                      .map((invoice) => {
+                        const status = invoiceStatus(invoice)
+                        const acting = actingInvoice !== null && (actingInvoice === invoice.id || actingInvoice === `close-${invoice.year}-${invoice.month}`)
+                        return (
+                          <li key={`m-${invoice.year}-${invoice.month}`} className="p-5">
+                            <div className="flex items-start justify-between gap-3">
+                              <div>
+                                <p className="font-medium text-slate-800 dark:text-slate-100">{monthNames[invoice.month - 1]} de {invoice.year}</p>
+                                <p className="mt-0.5 text-xs text-slate-400">Vence {invoice.dueDate ? new Date(`${invoice.dueDate}T00:00:00`).toLocaleDateString('pt-BR') : `dia ${selected.dueDay}`}</p>
+                              </div>
+                              <span className={`badge ${status.className}`}>{status.label}</span>
+                            </div>
+                            <div className="mt-3 flex items-center justify-between gap-3">
+                              <span className="text-lg font-semibold text-slate-950 dark:text-white">{formatCurrency(invoice.amount)}</span>
+                              {invoice.status === 'OPEN' && (
+                                <button type="button" disabled={acting} onClick={() => handleCloseInvoice(invoice)} className="btn-secondary px-3 py-1.5 text-sm">
+                                  {acting && <Loader2 className="h-4 w-4 animate-spin" />}
+                                  Fechar fatura
+                                </button>
+                              )}
+                              {invoice.status === 'CLOSED' && invoice.id && (
+                                <button type="button" disabled={acting} onClick={() => handlePayInvoice(invoice)} className="btn-primary px-3 py-1.5 text-sm">
+                                  {acting && <Loader2 className="h-4 w-4 animate-spin" />}
+                                  Pagar
+                                </button>
+                              )}
+                            </div>
+                          </li>
+                        )
+                      })}
+                  </ul>
+                  <div className="hidden overflow-x-auto sm:block">
+                    <table className="w-full min-w-[640px] text-sm">
+                      <thead>
+                        <tr className="border-b border-slate-100 dark:border-slate-800">
+                          <th className="table-head">Competência</th>
+                          <th className="table-head">Vencimento</th>
+                          <th className="table-head">Status</th>
+                          <th className="table-head text-right">Valor</th>
+                          <th className="table-head w-40 text-right">Ação</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {[...invoices]
+                          .sort((a, b) => b.year - a.year || b.month - a.month)
+                          .map((invoice) => {
+                            const status = invoiceStatus(invoice)
+                            const acting = actingInvoice !== null && (actingInvoice === invoice.id || actingInvoice === `close-${invoice.year}-${invoice.month}`)
+                            return (
+                              <tr key={`${invoice.year}-${invoice.month}`} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                                <td className="table-cell font-medium text-slate-800 dark:text-slate-100">
+                                  {monthNames[invoice.month - 1]} de {invoice.year}
+                                </td>
+                                <td className="table-cell text-slate-500">
+                                  {invoice.dueDate ? new Date(`${invoice.dueDate}T00:00:00`).toLocaleDateString('pt-BR') : `dia ${selected.dueDay}`}
+                                </td>
+                                <td className="table-cell">
+                                  <span className={`badge ${status.className}`}>{status.label}</span>
+                                </td>
+                                <td className="table-cell text-right font-semibold text-slate-950 dark:text-white">
+                                  {formatCurrency(invoice.amount)}
+                                </td>
+                                <td className="table-cell">
+                                  <div className="flex justify-end">
+                                    {invoice.status === 'OPEN' && (
+                                      <button type="button" disabled={acting} onClick={() => handleCloseInvoice(invoice)} className="btn-secondary px-3 py-1.5 text-sm">
+                                        {acting && <Loader2 className="h-4 w-4 animate-spin" />}
+                                        Fechar fatura
+                                      </button>
+                                    )}
+                                    {invoice.status === 'CLOSED' && invoice.id && (
+                                      <button type="button" disabled={acting} onClick={() => handlePayInvoice(invoice)} className="btn-primary px-3 py-1.5 text-sm">
+                                        {acting && <Loader2 className="h-4 w-4 animate-spin" />}
+                                        Pagar
+                                      </button>
+                                    )}
+                                    {invoice.status === 'PAID' && <span className="text-sm text-slate-400">—</span>}
+                                  </div>
+                                </td>
+                              </tr>
+                            )
+                          })}
+                      </tbody>
+                    </table>
+                  </div>
+                  </>
+                )}
+              </section>
+            )}
+          </>
         )}
-
-        <ConfirmModal
-          isOpen={!!deleteId}
-          title="Excluir Cartão de Crédito"
-          message="Tem certeza de que deseja remover este cartão? As despesas associadas continuarão existindo sem cartão no seu painel."
-          onConfirm={async () => {
-            if (deleteId) {
-              setError('')
-              setSuccess('')
-              await cardService.delete(deleteId)
-              setSuccess('Cartão excluído com sucesso!')
-              await loadCards()
-            }
-          }}
-          onClose={() => setDeleteId(null)}
-        />
-
       </div>
+
+      {formOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-4 sm:items-center" role="dialog" aria-modal="true">
+          <div className="card w-full max-w-md p-6 sm:p-8">
+            <div className="flex items-start justify-between">
+              <h2 className="text-lg font-semibold text-slate-950 dark:text-white">
+                {editingId ? 'Editar cartão' : 'Novo cartão'}
+              </h2>
+              <button type="button" onClick={() => setFormOpen(false)} className="icon-button" aria-label="Fechar">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+              <div>
+                <label className="label" htmlFor="card-name">Nome do cartão</label>
+                <input id="card-name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Nubank" autoFocus />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="label" htmlFor="card-limit">Limite (R$)</label>
+                  <input id="card-limit" type="number" step="0.01" min="0" className="input" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="Ex.: 8000" />
+                </div>
+                <div>
+                  <label className="label" htmlFor="card-due-day">Dia de vencimento</label>
+                  <input id="card-due-day" type="number" min="1" max="31" className="input" value={dueDay} onChange={(e) => setDueDay(e.target.value)} />
+                </div>
+              </div>
+              {formError && (
+                <div className="flex gap-2.5 rounded-xl border border-negative-100 bg-negative-50 p-3.5 text-sm text-negative-700" role="alert">
+                  <AlertCircle className="h-5 w-5 shrink-0" />
+                  <p>{formError}</p>
+                </div>
+              )}
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setFormOpen(false)} className="btn-secondary">Cancelar</button>
+                <button type="submit" disabled={submitting} className="btn-primary">
+                  {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {editingId ? 'Salvar' : 'Cadastrar cartão'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <ConfirmModal
+        isOpen={deleteId !== null}
+        title="Excluir ou arquivar cartão"
+        message="Se houver fatura aberta com valor ou fechada sem pagar, ele não sai da lista até resolver. Com histórico resolvido, o cartão é arquivado e as faturas antigas continuam consultáveis. Se nunca foi usado, é excluído de vez."
+        confirmText="Confirmar"
+        cancelText="Cancelar"
+        onConfirm={handleDelete}
+        onClose={() => setDeleteId(null)}
+      />
     </Layout>
   )
 }

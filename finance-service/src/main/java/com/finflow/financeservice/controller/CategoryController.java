@@ -33,10 +33,11 @@ public class CategoryController {
     }
 
     @GetMapping
-    public ResponseEntity<List<CategoryResponseDTO>> findAll() {
+    public ResponseEntity<List<CategoryResponseDTO>> findAll(
+            @RequestParam(defaultValue = "false") boolean includeArchived) {
 
         return ResponseEntity.ok(
-                categoryService.findAll()
+                categoryService.findAll(includeArchived)
         );
     }
 
@@ -69,5 +70,10 @@ public class CategoryController {
         categoryService.delete(id);
 
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/restore")
+    public ResponseEntity<CategoryResponseDTO> restore(@PathVariable UUID id) {
+        return ResponseEntity.ok(categoryService.restore(id));
     }
 }

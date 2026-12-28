@@ -2,8 +2,8 @@ import { api } from './api'
 import type { Goal, GoalRequest } from '../types'
 
 export const goalService = {
-  async findAll(): Promise<Goal[]> {
-    const response = await api.get<Goal[]>('/api/goals')
+  async findAll(includeArchived = false): Promise<Goal[]> {
+    const response = await api.get<Goal[]>('/api/goals', { params: { includeArchived } })
     return response.data
   },
 
@@ -24,6 +24,11 @@ export const goalService = {
 
   async delete(id: string): Promise<void> {
     await api.delete(`/api/goals/${id}`)
+  },
+
+  async restore(id: string) {
+    const response = await api.post(`/api/goals/${id}/restore`)
+    return response.data
   }
 }
 

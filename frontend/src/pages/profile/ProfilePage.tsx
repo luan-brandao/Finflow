@@ -1,641 +1,423 @@
 import { useEffect, useState } from 'react'
-import { 
-  User as UserIcon, 
-  Mail, 
-  Lock, 
-  Loader2, 
-  AlertCircle, 
-  Check, 
-  ShieldAlert,
-  Calendar,
-  Eye,
-  EyeOff,
-  Edit2,
-  Shield,
-  Coins,
-  Bell
-} from 'lucide-react'
+import { AlertCircle, Bell, Check, Coins, Eye, EyeOff, Loader2, Lock } from 'lucide-react'
 import Layout from '../../components/Layout'
 import userService from '../../services/userService'
 import monthlyIncomeService from '../../services/monthlyIncomeService'
 import notificationService from '../../services/notificationService'
 import type { User } from '../../types'
 
+const monthNames = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+]
+
+function formatCurrency(value: number) {
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value)
+}
+
+function Feedback({ error, success }: { error: string; success: string }) {
+  if (error) {
+    return (
+      <div className="flex gap-2.5 rounded-xl border border-negative-100 bg-negative-50 p-3.5 text-sm text-negative-700" role="alert">
+        <AlertCircle className="h-5 w-5 shrink-0" />
+        <p>{error}</p>
+      </div>
+    )
+  }
+  if (success) {
+    return (
+      <div className="flex gap-2.5 rounded-xl border border-positive-100 bg-positive-50 p-3.5 text-sm text-positive-700" role="status">
+        <Check className="h-5 w-5 shrink-0" />
+        <p>{success}</p>
+      </div>
+    )
+  }
+  return null
+}
+
 export default function ProfilePage() {
   const [profile, setProfile] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
+  const [loadError, setLoadError] = useState('')
 
-  // Editing States
-  const [isEditingInfo, setIsEditingInfo] = useState(false)
-  const [isEditingIncome, setIsEditingIncome] = useState(false)
-
-  // Form fields
+  const [editingProfile, setEditingProfile] = useState(false)
   const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
+  const [savingName, setSavingName] = useState(false)
+  const [nameError, setNameError] = useState('')
+  const [nameSuccess, setNameSuccess] = useState('')
+
+  const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  
-  const [showPassword, setShowPassword] = useState(false)
-  
-  // Monthly Income State (Fully Integrated with backend)
-  const [incomeAmount, setIncomeAmount] = useState('4500.00')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPasswords, setShowPasswords] = useState(false)
+  const [savingPassword, setSavingPassword] = useState(false)
+  const [passwordError, setPasswordError] = useState('')
+  const [passwordSuccess, setPasswordSuccess] = useState('')
+
+  const [incomeAmount, setIncomeAmount] = useState('')
   const [incomeYear, setIncomeYear] = useState(new Date().getFullYear())
   const [incomeMonth, setIncomeMonth] = useState(new Date().getMonth() + 1)
-  const [isSavingIncome, setIsSavingIncome] = useState(false)
+  const [savingIncome, setSavingIncome] = useState(false)
+  const [incomeError, setIncomeError] = useState('')
+  const [incomeSuccess, setIncomeSuccess] = useState('')
 
-  // Notification Preferences State
   const [preferences, setPreferences] = useState({
     receiveInvoices: true,
     receiveGoals: true,
     receiveBudgets: true,
-    receiveSummary: true
+    receiveSummary: true,
   })
-
-  const fetchProfile = async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const data = await userService.getMe()
-      setProfile(data)
-      setName(data.name)
-      setEmail(data.email)
-      
-      try {
-        const income = await monthlyIncomeService.findCurrentMonthIncome()
-        setIncomeAmount(income.amount.toString())
-        setIncomeYear(income.year)
-        setIncomeMonth(income.month)
-      } catch {
-        console.log('Nenhuma renda mensal cadastrada para o mês atual no backend, utilizando padrões locais.')
-        setIncomeAmount('4500.00')
-        setIncomeYear(new Date().getFullYear())
-        setIncomeMonth(new Date().getMonth() + 1)
-      }
-
-      try {
-        const prefs = await notificationService.getPreferences()
-        setPreferences({
-          receiveInvoices: prefs.receiveInvoices,
-          receiveGoals: prefs.receiveGoals,
-          receiveBudgets: prefs.receiveBudgets,
-          receiveSummary: prefs.receiveSummary
-        })
-      } catch (e) {
-        console.error('Erro ao buscar preferências de notificações:', e)
-      }
-    } catch (err: any) {
-      console.error(err)
-      setError('Erro ao obter os dados do perfil.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleSaveIncome = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const val = parseFloat(incomeAmount)
-    if (isNaN(val) || val < 0) {
-      setError('Por favor, insira um valor válido de renda de referência.')
-      return
-    }
-    setError('')
-    setSuccess('')
-    setIsSavingIncome(true)
-    try {
-      await monthlyIncomeService.createOrUpdate({
-        year: incomeYear,
-        month: incomeMonth,
-        amount: val
-      })
-      setSuccess('Sua renda de referência mensal foi atualizada com sucesso!')
-      setIsEditingIncome(false)
-      
-      // Auto clear success message
-      setTimeout(() => setSuccess(''), 4000)
-    } catch (err: any) {
-      console.error(err)
-      setError(err.response?.data?.message || err.response?.data?.error || 'Erro ao salvar a renda de referência.')
-    } finally {
-      setIsSavingIncome(false)
-    }
-  }
-
-  const handleSavePreferences = async (field: string, value: boolean) => {
-    setError('')
-    setSuccess('')
-    const updated = { ...preferences, [field]: value }
-    setPreferences(updated)
-    try {
-      await notificationService.updatePreferences(updated)
-      setSuccess('Preferências de notificação salvas com sucesso!')
-      setTimeout(() => setSuccess(''), 4000)
-    } catch (err: any) {
-      console.error(err)
-      setError('Erro ao salvar preferências de notificação no servidor.')
-    }
-  }
+  const [preferencesError, setPreferencesError] = useState('')
 
   useEffect(() => {
-    fetchProfile()
+    async function load() {
+      try {
+        const data = await userService.getMe()
+        setProfile(data)
+        setName(data.name)
+        try {
+          const income = await monthlyIncomeService.findCurrentMonthIncome()
+          setIncomeAmount(String(income.amount))
+          setIncomeYear(income.year)
+          setIncomeMonth(income.month)
+        } catch {
+          setIncomeAmount('')
+        }
+        try {
+          const prefs = await notificationService.getPreferences()
+          setPreferences({
+            receiveInvoices: prefs.receiveInvoices,
+            receiveGoals: prefs.receiveGoals,
+            receiveBudgets: prefs.receiveBudgets,
+            receiveSummary: prefs.receiveSummary,
+          })
+        } catch (e) {
+          console.error('Erro ao buscar preferências de notificações:', e)
+        }
+      } catch {
+        setLoadError('Não foi possível carregar seu perfil. Tente recarregar a página.')
+      } finally {
+        setLoading(false)
+      }
+    }
+    load()
   }, [])
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  async function handleSaveName(e: React.FormEvent) {
     e.preventDefault()
+    setNameError('')
+    setNameSuccess('')
     if (!name.trim()) {
-      setError('O nome é obrigatório.')
+      setNameError('O nome não pode ficar vazio.')
       return
     }
-
-    if (!password.trim()) {
-      setError('Por motivos de segurança, sua senha atual é obrigatória para autorizar alterações.')
-      return
-    }
-
-    if (newPassword && newPassword.length < 8) {
-      setError('A nova senha deve conter no mínimo 8 caracteres.')
-      return
-    }
-
-    setError('')
-    setSuccess('')
-    setIsSubmitting(true)
-
+    setSavingName(true)
     try {
-      const updated = await userService.updateMe({
-        name: name.trim(),
-        currentPassword: password,
-        newPassword: newPassword || undefined
-      })
+      const updated = await userService.updateMe({ name: name.trim() })
       setProfile(updated)
-      setPassword('')
-      setNewPassword('')
-      setSuccess('As informações do seu perfil foram salvas com sucesso!')
-      setIsEditingInfo(false)
-      
       setName(updated.name)
-      setEmail(updated.email)
-
-      // Auto clear success message
-      setTimeout(() => setSuccess(''), 4000)
+      setNameSuccess('Nome atualizado.')
     } catch (err: any) {
-      console.error(err)
-      setError(err.response?.data?.message || err.response?.data?.error || 'Erro ao salvar alterações no perfil.')
+      setNameError(err.response?.data?.message || err.response?.data?.error || 'Não foi possível salvar o nome.')
     } finally {
-      setIsSubmitting(false)
+      setSavingName(false)
     }
   }
 
-  const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL'
-    }).format(val)
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault()
+    setPasswordError('')
+    setPasswordSuccess('')
+    if (!currentPassword) {
+      setPasswordError('Informe sua senha atual.')
+      return
+    }
+    if (newPassword.length < 8) {
+      setPasswordError('A nova senha precisa ter pelo menos 8 caracteres.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('A confirmação não bate com a nova senha.')
+      return
+    }
+    if (newPassword === currentPassword) {
+      setPasswordError('A nova senha precisa ser diferente da atual.')
+      return
+    }
+    setSavingPassword(true)
+    try {
+      await userService.updateMe({ name: profile?.name ?? name, currentPassword, newPassword })
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+      setPasswordSuccess('Senha alterada. Outros dispositivos precisarão entrar de novo.')
+    } catch (err: any) {
+      const message = err.response?.data?.message || err.response?.data?.error
+      setPasswordError(message === 'Senha atual incorreta' ? 'Senha atual incorreta. Confira e tente de novo.' : message || 'Não foi possível alterar a senha.')
+    } finally {
+      setSavingPassword(false)
+    }
   }
 
-  const getMonthName = (monthNum: number) => {
-    const months = [
-      'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-      'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
-    ]
-    return months[monthNum - 1] || `${monthNum}`
+  async function handleSaveIncome(e: React.FormEvent) {
+    e.preventDefault()
+    setIncomeError('')
+    setIncomeSuccess('')
+    const value = parseFloat(incomeAmount.replace(',', '.'))
+    if (Number.isNaN(value) || value < 0) {
+      setIncomeError('Informe um valor de renda válido.')
+      return
+    }
+    setSavingIncome(true)
+    try {
+      await monthlyIncomeService.createOrUpdate({ year: incomeYear, month: incomeMonth, amount: value })
+      setIncomeSuccess(`Renda de ${monthNames[incomeMonth - 1]} atualizada para ${formatCurrency(value)}.`)
+    } catch (err: any) {
+      setIncomeError(err.response?.data?.message || err.response?.data?.error || 'Não foi possível salvar a renda.')
+    } finally {
+      setSavingIncome(false)
+    }
   }
+
+  async function handlePreference(field: keyof typeof preferences, value: boolean) {
+    const updated = { ...preferences, [field]: value }
+    setPreferences(updated)
+    setPreferencesError('')
+    try {
+      await notificationService.updatePreferences(updated)
+    } catch {
+      setPreferences(preferences)
+      setPreferencesError('Não foi possível salvar a preferência. Tente de novo.')
+    }
+  }
+
+  const preferenceItems: { field: keyof typeof preferences; title: string; text: string }[] = [
+    { field: 'receiveInvoices', title: 'Faturas', text: 'Fechamento, vencimento próximo e fatura atrasada.' },
+    { field: 'receiveGoals', title: 'Metas', text: 'Meta atingida, prazo chegando e meta sem movimentação.' },
+    { field: 'receiveBudgets', title: 'Orçamentos', text: 'Quando uma categoria chega perto ou passa do limite.' },
+    { field: 'receiveSummary', title: 'Resumo mensal', text: 'Aviso quando o resumo do mês fica disponível.' },
+  ]
 
   return (
     <Layout>
-      <div className="space-y-10 animate-fade-in max-w-2xl mx-auto">
-        
-        {/* Title / Header section */}
-        <div className="border-b border-slate-100 dark:border-slate-800/80 pb-6">
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Minha Conta</h1>
-          <p className="text-slate-400 dark:text-slate-500 text-sm mt-1.5 font-medium">Gerencie suas informações cadastrais, renda de referência e credenciais de segurança.</p>
+      <div className="app-page">
+        <div className="page-header">
+          <div>
+            <h1 className="page-title">Minha conta</h1>
+            <p className="page-subtitle">Seus dados, sua senha, sua renda e seus alertas.</p>
+          </div>
         </div>
 
-        {/* Dynamic global notification banners */}
-        {error && (
-          <div className="p-4 bg-red-50 dark:bg-red-950/20 border border-red-100/85 dark:border-red-900/30 rounded-xl flex items-start gap-3 animate-fade-in">
-            <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
-            <span className="text-xs font-semibold text-red-700 dark:text-red-400">{error}</span>
-          </div>
-        )}
-
-        {success && (
-          <div className="p-4 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-100/85 dark:border-emerald-900/30 rounded-xl flex items-start gap-3 animate-fade-in">
-            <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">{success}</span>
-          </div>
-        )}
-
         {loading && !profile ? (
-          <div className="py-24 flex flex-col items-center justify-center gap-3">
-            <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
-            <p className="text-sm font-semibold text-slate-500 dark:text-slate-400 font-medium">Carregando painel de perfil...</p>
+          <div className="flex items-center justify-center py-24 text-slate-400">
+            <Loader2 className="h-6 w-6 animate-spin" />
           </div>
+        ) : loadError ? (
+          <Feedback error={loadError} success="" />
         ) : profile ? (
-          <div className="space-y-8">
-            
-            {/* 1. Profile Elegant Header Presentation */}
-            <div className="bg-white dark:bg-[#1E293B] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-6 shadow-sm flex flex-col sm:flex-row items-center gap-5 relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/5 dark:bg-indigo-400/5 rounded-full blur-3xl pointer-events-none" />
-              <div className="w-16 h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-xl uppercase select-none shrink-0 border border-indigo-100/50 dark:border-indigo-900/20">
+          <div className="mx-auto max-w-3xl space-y-6">
+            <section className="card flex items-center gap-5 p-6">
+              <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-brand-600 text-xl font-bold uppercase text-white">
                 {profile.name.charAt(0)}
-              </div>
-              <div className="min-w-0 text-center sm:text-left flex-1 space-y-1">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-100/50 dark:border-indigo-900/20 text-[10px] font-extrabold text-indigo-600 dark:text-indigo-400 tracking-wider uppercase">
-                  {profile.role === 'ADMIN' ? 'Administrador da Plataforma' : 'Membro Padrão'}
-                </span>
-                <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white truncate">{profile.name}</h2>
-                <p className="text-sm text-slate-400 dark:text-slate-500 font-medium truncate">{profile.email}</p>
-                
-                {/* Account abstract metadata info */}
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="truncate text-xl font-bold text-slate-950 dark:text-white">{profile.name}</h2>
+                  <span className="badge badge-brand">{profile.role === 'ADMIN' ? 'Administrador' : 'Usuário'}</span>
+                </div>
+                <p className="mt-0.5 truncate text-sm text-slate-500">{profile.email}</p>
                 {profile.created && (
-                  <div className="flex items-center justify-center sm:justify-start gap-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 font-mono tracking-wider uppercase pt-2">
-                    <Calendar className="w-3.5 h-3.5 text-slate-400 dark:text-slate-550" />
-                    <span>Conta criada em: {new Date(profile.created).toLocaleDateString('pt-BR')}</span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* 2. Informações Pessoais Section */}
-            <div className="bg-white dark:bg-[#1E293B] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
-              <div className="border-b border-slate-100 dark:border-slate-800/60 pb-4 flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">Informações Pessoais</h3>
-                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Seus dados de identificação e contato na plataforma.</p>
-                </div>
-                {!isEditingInfo && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsEditingInfo(true)
-                      setName(profile.name)
-                      setEmail(profile.email)
-                      setPassword('')
-                    }}
-                    className="px-3.5 py-2 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-2 transition-all cursor-pointer"
-                  >
-                    <Edit2 className="w-3.5 h-3.5" />
-                    <span>Editar</span>
-                  </button>
-                )}
-              </div>
-
-              {!isEditingInfo ? (
-                /* Information Summary Display */
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 py-2">
-                  <div className="space-y-1">
-                    <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block">Nome Completo</span>
-                    <p className="text-sm font-bold text-slate-800 dark:text-slate-200">{profile.name}</p>
-                  </div>
-                  <div className="space-y-1">
-                    <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block">Endereço de E-mail</span>
-                    <p className="text-sm font-bold text-slate-800 dark:text-slate-200">{profile.email}</p>
-                  </div>
-                </div>
-              ) : (
-                /* Editable form */
-                <form onSubmit={handleSubmit} className="space-y-5 animate-fade-in">
-                  
-                  {/* Name field */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Nome Completo</label>
-                    <div className="relative">
-                      <UserIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="text"
-                        maxLength={70}
-                        required
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:bg-white dark:focus:bg-[#1E293B] rounded-xl outline-none transition-all font-semibold text-slate-700 dark:text-slate-200"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Email field */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Endereço de E-mail</label>
-                    <div className="relative">
-                      <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="email"
-                        disabled
-                        title="O e-mail da conta não pode ser alterado"
-                        value={email}
-                        className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:bg-white dark:focus:bg-[#1E293B] rounded-xl outline-none transition-all font-semibold text-slate-700 dark:text-slate-200"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Visual separation of validation/security field */}
-                  <div className="p-4 bg-slate-50 dark:bg-slate-900/40 rounded-xl border border-slate-100 dark:border-slate-800/80 space-y-4">
-                    <div className="flex items-start gap-2.5">
-                      <Shield className="w-4.5 h-4.5 text-indigo-500 shrink-0 mt-0.5" />
-                      <div className="space-y-1">
-                        <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">Autorizar Alterações</h4>
-                        <p className="text-[10px] text-slate-400 dark:text-slate-500 leading-relaxed font-semibold">
-                          Por motivos de segurança, você deve preencher sua senha atual de acesso para autenticar as alterações cadastrais.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Senha Atual</label>
-                      <div className="relative">
-                        <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                          type={showPassword ? 'text' : 'password'}
-                          required
-                          minLength={8}
-                          maxLength={100}
-                          placeholder="Digite sua senha atual"
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          className="w-full pl-10 pr-10 py-2.5 text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:bg-white dark:focus:bg-[#1E293B] rounded-xl outline-none transition-all font-semibold text-slate-700 dark:text-slate-200"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors cursor-pointer"
-                        >
-                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Nova Senha (opcional)</label>
-                      <div className="relative">
-                        <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                          type={showPassword ? 'text' : 'password'}
-                          minLength={8}
-                          maxLength={100}
-                          placeholder="Deixe vazio para manter a senha atual"
-                          value={newPassword}
-                          onChange={(e) => setNewPassword(e.target.value)}
-                          className="w-full pl-10 pr-4 py-2.5 text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:bg-white dark:focus:bg-[#1E293B] rounded-xl outline-none transition-all font-semibold text-slate-700 dark:text-slate-200"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="pt-2 flex justify-end gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setIsEditingInfo(false)}
-                      className="px-4 py-2.5 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-300 font-bold rounded-xl text-xs transition-all cursor-pointer"
-                    >
-                      Cancelar
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={isSubmitting}
-                      className="px-6 py-2.5 bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-700 active:bg-slate-950 text-white font-bold rounded-xl text-xs transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
-                    >
-                      {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                      <span>Confirmar Alterações</span>
-                    </button>
-                  </div>
-
-                </form>
-              )}
-            </div>
-
-            {/* 3. Segurança da Conta (Confirmar Senha / Alterar Senha) */}
-            <div className="bg-white dark:bg-[#1E293B] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-6 sm:p-8 shadow-sm space-y-5">
-              <div className="border-b border-slate-100 dark:border-slate-800/60 pb-4">
-                <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
-                  <Lock className="w-4.5 h-4.5 text-red-500 shrink-0" />
-                  <span>Segurança e Credenciais</span>
-                </h3>
-                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-                  Altere sua credencial de segurança para garantir a integridade da sua conta. Para alterar a senha, utilize o botão de edição na seção de Informações Pessoais acima.
-                </p>
-              </div>
-
-              <div className="flex items-start gap-3 p-4 bg-slate-50/50 dark:bg-slate-900/20 border border-slate-100 dark:border-slate-800/40 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400">
-                <ShieldAlert className="w-5 h-5 text-indigo-500 shrink-0 mt-0.5" />
-                <div className="space-y-1">
-                  <p>As regras do Finflow exigem criptografia ponta a ponta robusta.</p>
-                  <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">As senhas são protegidas no banco usando o algoritmo robusto BCryptPasswordEncoder.</p>
-                </div>
-              </div>
-            </div>
-
-            {/* 4. Planejamento e Renda de Referência Section */}
-            <div className="bg-white dark:bg-[#1E293B] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
-              <div className="border-b border-slate-100 dark:border-slate-800/60 pb-4 flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">Orçamento e Planejamento</h3>
-                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-                    A renda cadastrada é utilizada para projetar os valores disponíveis no seu painel.
+                  <p className="mt-1 text-xs text-slate-400">
+                    Conta criada em {new Date(profile.created).toLocaleDateString('pt-BR')}
                   </p>
-                </div>
-                {!isEditingIncome && (
-                  <button
-                    type="button"
-                    onClick={() => setIsEditingIncome(true)}
-                    className="px-3.5 py-2 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-2 transition-all cursor-pointer"
-                  >
-                    <Edit2 className="w-3.5 h-3.5" />
-                    <span>Configurar</span>
-                  </button>
                 )}
               </div>
+              {!editingProfile && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setName(profile.name)
+                    setNameError('')
+                    setNameSuccess('')
+                    setPasswordError('')
+                    setPasswordSuccess('')
+                    setEditingProfile(true)
+                  }}
+                  className="btn-secondary ml-auto shrink-0"
+                >
+                  Editar perfil
+                </button>
+              )}
+            </section>
 
-              {!isEditingIncome ? (
-                /* Income Summary Cards */
-                <div className="p-4 bg-slate-50 dark:bg-slate-900/40 rounded-xl border border-slate-100 dark:border-slate-800/60 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-10 h-10 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
-                      <Coins className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block">Renda Mensal Vigente</span>
-                      <p className="text-sm font-bold text-slate-500 dark:text-slate-400 mt-0.5">
-                        Referência para {getMonthName(incomeMonth)} de {incomeYear}
-                      </p>
-                    </div>
+            {editingProfile && (
+              <>
+            <section className="card p-6 sm:p-8">
+              <h2 className="text-base font-semibold text-slate-950 dark:text-white">Dados pessoais</h2>
+              <form onSubmit={handleSaveName} className="mt-5 space-y-4">
+                <div>
+                  <label className="label" htmlFor="profile-name">Nome</label>
+                  <input id="profile-name" className="input" maxLength={70} value={name} onChange={(e) => setName(e.target.value)} />
+                </div>
+                <div>
+                  <label className="label" htmlFor="profile-email">E-mail</label>
+                  <input id="profile-email" className="input cursor-not-allowed bg-slate-50 text-slate-400 dark:bg-slate-800/60" value={profile.email} disabled />
+                  <p className="mt-1.5 text-xs text-slate-400">O e-mail da conta não pode ser alterado.</p>
+                </div>
+                <Feedback error={nameError} success={nameSuccess} />
+                <div className="flex justify-end">
+                  <button type="submit" disabled={savingName || name.trim() === profile.name} className="btn-primary">
+                    {savingName && <Loader2 className="h-4 w-4 animate-spin" />}
+                    Salvar nome
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            <section className="card p-6 sm:p-8">
+              <h2 className="flex items-center gap-2 text-base font-semibold text-slate-950 dark:text-white">
+                <Lock className="h-4.5 w-4.5 text-slate-400" />
+                Senha
+              </h2>
+              <form onSubmit={handleChangePassword} className="mt-5 space-y-4">
+                <div>
+                  <label className="label" htmlFor="current-password">Senha atual</label>
+                  <input
+                    id="current-password"
+                    type={showPasswords ? 'text' : 'password'}
+                    className={`input ${passwordError.includes('atual') ? 'border-negative-500 focus:border-negative-500 focus:ring-negative-500/15' : ''}`}
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    autoComplete="current-password"
+                  />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="label" htmlFor="new-password">Nova senha</label>
+                    <input
+                      id="new-password"
+                      type={showPasswords ? 'text' : 'password'}
+                      className="input"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      autoComplete="new-password"
+                      placeholder="Mínimo de 8 caracteres"
+                    />
                   </div>
-                  <div className="flex flex-col justify-center sm:text-right shrink-0">
-                    <span className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 font-mono tracking-tight">
-                      {formatCurrency(parseFloat(incomeAmount) || 0)}
-                    </span>
+                  <div>
+                    <label className="label" htmlFor="confirm-password">Confirmar nova senha</label>
+                    <input
+                      id="confirm-password"
+                      type={showPasswords ? 'text' : 'password'}
+                      className="input"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      autoComplete="new-password"
+                    />
                   </div>
                 </div>
-              ) : (
-                /* Editable form for monthly income */
-                <form onSubmit={handleSaveIncome} className="space-y-5 animate-fade-in">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    
-                    {/* Year selector */}
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Ano de Referência</label>
-                      <input
-                        type="number"
-                        min="1900"
-                        max="2100"
-                        required
-                        value={incomeYear}
-                        onChange={(e) => setIncomeYear(parseInt(e.target.value))}
-                        className="w-full px-3.5 py-2.5 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:bg-white dark:focus:bg-[#1E293B] rounded-xl outline-none transition-all font-semibold text-slate-700 dark:text-slate-200 font-mono"
-                      />
-                    </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPasswords((show) => !show)}
+                  className="flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-950 dark:hover:text-white"
+                >
+                  {showPasswords ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showPasswords ? 'Esconder senhas' : 'Mostrar senhas'}
+                </button>
+                <Feedback error={passwordError} success={passwordSuccess} />
+                <div className="flex justify-end">
+                  <button type="submit" disabled={savingPassword} className="btn-primary">
+                    {savingPassword && <Loader2 className="h-4 w-4 animate-spin" />}
+                    Alterar senha
+                  </button>
+                </div>
+              </form>
+            </section>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingProfile(false)
+                  setCurrentPassword('')
+                  setNewPassword('')
+                  setConfirmPassword('')
+                }}
+                className="btn-ghost"
+              >
+                Fechar edição
+              </button>
+            </div>
+              </>
+            )}
 
-                    {/* Month selector */}
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Mês de Referência</label>
-                      <select
-                        value={incomeMonth}
-                        onChange={(e) => setIncomeMonth(parseInt(e.target.value))}
-                        className="w-full px-3.5 py-2.5 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:bg-white dark:focus:bg-[#1E293B] rounded-xl outline-none transition-all font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
-                      >
-                        <option value="1">Janeiro</option>
-                        <option value="2">Fevereiro</option>
-                        <option value="3">Março</option>
-                        <option value="4">Abril</option>
-                        <option value="5">Maio</option>
-                        <option value="6">Junho</option>
-                        <option value="7">Julho</option>
-                        <option value="8">Agosto</option>
-                        <option value="9">Setembro</option>
-                        <option value="10">Outubro</option>
-                        <option value="11">Novembro</option>
-                        <option value="12">Dezembro</option>
-                      </select>
-                    </div>
-
-                    {/* Income amount */}
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Valor de Renda (R$)</label>
-                      <div className="relative">
-                        <span className="text-sm font-bold text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">R$</span>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          required
-                          placeholder="Ex: 4500.00"
-                          value={incomeAmount}
-                          onChange={(e) => setIncomeAmount(e.target.value)}
-                          className="w-full pl-10 pr-4 py-2.5 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:bg-white dark:focus:bg-[#1E293B] rounded-xl outline-none transition-all font-mono font-bold text-slate-700 dark:text-slate-200"
-                        />
-                      </div>
-                    </div>
-
+            <section className="card p-6 sm:p-8">
+              <h2 className="flex items-center gap-2 text-base font-semibold text-slate-950 dark:text-white">
+                <Coins className="h-4.5 w-4.5 text-slate-400" />
+                Renda mensal
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">Usada no dashboard para mostrar quanto da renda já está comprometido.</p>
+              <form onSubmit={handleSaveIncome} className="mt-5 space-y-4">
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div>
+                    <label className="label" htmlFor="income-month">Mês</label>
+                    <select id="income-month" className="input" value={incomeMonth} onChange={(e) => setIncomeMonth(Number(e.target.value))}>
+                      {monthNames.map((month, index) => (
+                        <option key={month} value={index + 1}>{month}</option>
+                      ))}
+                    </select>
                   </div>
+                  <div>
+                    <label className="label" htmlFor="income-year">Ano</label>
+                    <input id="income-year" type="number" min="1900" max="2100" className="input" value={incomeYear} onChange={(e) => setIncomeYear(Number(e.target.value))} />
+                  </div>
+                  <div>
+                    <label className="label" htmlFor="income-amount">Valor (R$)</label>
+                    <input id="income-amount" type="number" step="0.01" min="0" className="input" value={incomeAmount} onChange={(e) => setIncomeAmount(e.target.value)} placeholder="Ex.: 7500" />
+                  </div>
+                </div>
+                <Feedback error={incomeError} success={incomeSuccess} />
+                <div className="flex justify-end">
+                  <button type="submit" disabled={savingIncome} className="btn-primary">
+                    {savingIncome && <Loader2 className="h-4 w-4 animate-spin" />}
+                    Salvar renda
+                  </button>
+                </div>
+              </form>
+            </section>
 
-                  <div className="pt-2 flex justify-end gap-3">
+            <section className="card p-6 sm:p-8">
+              <h2 className="flex items-center gap-2 text-base font-semibold text-slate-950 dark:text-white">
+                <Bell className="h-4.5 w-4.5 text-slate-400" />
+                Notificações
+              </h2>
+              <div className="mt-5 space-y-3">
+                {preferenceItems.map((item) => (
+                  <div key={item.field} className="flex items-center justify-between gap-4 rounded-xl border border-slate-100 p-4 dark:border-slate-800">
+                    <div>
+                      <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{item.title}</p>
+                      <p className="mt-0.5 text-xs text-slate-400">{item.text}</p>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => setIsEditingIncome(false)}
-                      className="px-4 py-2.5 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-650 dark:text-slate-300 font-bold rounded-xl text-xs transition-all cursor-pointer"
+                      role="switch"
+                      aria-checked={preferences[item.field]}
+                      aria-label={item.title}
+                      onClick={() => handlePreference(item.field, !preferences[item.field])}
+                      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${preferences[item.field] ? 'bg-brand-600' : 'bg-slate-200 dark:bg-slate-700'}`}
                     >
-                      Fechar
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={isSavingIncome}
-                      className="px-6 py-2.5 bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-700 active:bg-slate-950 text-white font-bold rounded-xl text-xs transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
-                    >
-                      {isSavingIncome && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                      <span>Salvar Renda</span>
+                      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${preferences[item.field] ? 'left-[22px]' : 'left-0.5'}`} />
                     </button>
                   </div>
-                </form>
+                ))}
+              </div>
+              {preferencesError && (
+                <div className="mt-4">
+                  <Feedback error={preferencesError} success="" />
+                </div>
               )}
-            </div>
-
-            {/* 5. Preferências de Notificação Section */}
-            <div className="bg-white dark:bg-[#1E293B] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-6 sm:p-8 shadow-sm space-y-6 animate-fade-in">
-              <div className="border-b border-slate-100 dark:border-slate-800/60 pb-4">
-                <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
-                  <Bell className="w-4.5 h-4.5 text-indigo-500 shrink-0" />
-                  <span>Preferências de Notificação</span>
-                </h3>
-                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 font-medium">
-                  Gerencie quais alertas e comunicações você gostaria de receber do Finflow.
-                </p>
-              </div>
-
-              <div className="space-y-4">
-                {/* 1. Faturas */}
-                <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-900/40 rounded-xl border border-slate-100 dark:border-slate-800/60 transition-colors">
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">Alertas de Faturas</h4>
-                    <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 font-medium leading-relaxed">Fechamento, lembretes de vencimento (7 dias / hoje) e faturas atrasadas.</p>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer select-none shrink-0">
-                    <input 
-                      type="checkbox" 
-                      checked={preferences.receiveInvoices} 
-                      onChange={(e) => handleSavePreferences('receiveInvoices', e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-9 h-5 bg-slate-200 dark:bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
-                  </label>
-                </div>
-
-                {/* 2. Metas */}
-                <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-900/40 rounded-xl border border-slate-100 dark:border-slate-800/60 transition-colors">
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">Alertas de Metas</h4>
-                    <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 font-medium leading-relaxed">Atingimento de metas, metas sem movimentação e prazos limites.</p>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer select-none shrink-0">
-                    <input 
-                      type="checkbox" 
-                      checked={preferences.receiveGoals} 
-                      onChange={(e) => handleSavePreferences('receiveGoals', e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-9 h-5 bg-slate-200 dark:bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
-                  </label>
-                </div>
-
-                {/* 3. Orçamentos */}
-                <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-900/40 rounded-xl border border-slate-100 dark:border-slate-800/60 transition-colors">
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">Alertas de Orçamentos</h4>
-                    <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 font-medium leading-relaxed">Alertas quando você atingir 80%, 100% ou ultrapassar limites das categorias.</p>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer select-none shrink-0">
-                    <input 
-                      type="checkbox" 
-                      checked={preferences.receiveBudgets} 
-                      onChange={(e) => handleSavePreferences('receiveBudgets', e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-9 h-5 bg-slate-200 dark:bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
-                  </label>
-                </div>
-
-                {/* 4. Resumos Mensais */}
-                <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-900/40 rounded-xl border border-slate-100 dark:border-slate-800/60 transition-colors">
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">Resumos Mensais</h4>
-                    <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 font-medium leading-relaxed">Disponibilização do resumo financeiro consolidado mensal do Finflow.</p>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer select-none shrink-0">
-                    <input 
-                      type="checkbox" 
-                      checked={preferences.receiveSummary} 
-                      onChange={(e) => handleSavePreferences('receiveSummary', e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-9 h-5 bg-slate-200 dark:bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
-                  </label>
-                </div>
-              </div>
-            </div>
-
+            </section>
           </div>
         ) : null}
-
       </div>
     </Layout>
   )

@@ -84,7 +84,7 @@ class DashboardServiceTest {
         when(categoryRepository.findByUserIdIsNullOrUserId(userId)).thenReturn(List.of(category));
         when(monthlyIncomeRepository.findByUserIdAndYearAndMonth(userId, end.getYear(), end.getMonthValue()))
                 .thenReturn(Optional.empty());
-        when(cardService.findAll()).thenReturn(new ArrayList<>());
+        when(cardService.findAll(false)).thenReturn(new ArrayList<>());
 
         DashboardResponseDTO response = dashboardService.getDashboard(start, end, null, null, null, null);
 
