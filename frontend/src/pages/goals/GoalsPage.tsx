@@ -65,9 +65,9 @@ export default function GoalsPage() {
     setError('')
     try {
       const [goalsData, txsData, catsData] = await Promise.all([
-        goalService.findAll(),
+        goalService.findAll(true),
         transactionService.findAll(0, 200),
-        categoryService.findAll(),
+        categoryService.findAll(true),
       ])
       setGoals(goalsData)
       setTransactions(txsData.content)
@@ -83,12 +83,16 @@ export default function GoalsPage() {
     load()
   }, [load])
 
+  const activeGoals = goals.filter((goal) => !goal.archived)
+  const archivedGoals = goals.filter((goal) => goal.archived)
+
   const summary = useMemo(() => {
-    const active = goals.filter((goal) => goal.status !== 'COMPLETED')
+    const visible = goals.filter((goal) => !goal.archived)
+    const active = visible.filter((goal) => goal.status !== 'COMPLETED')
     return {
       active: active.length,
-      saved: goals.reduce((sum, goal) => sum + goal.currentAmount, 0),
-      target: goals.reduce((sum, goal) => sum + goal.targetAmount, 0),
+      saved: visible.reduce((sum, goal) => sum + goal.currentAmount, 0),
+      target: visible.reduce((sum, goal) => sum + goal.targetAmount, 0),
     }
   }, [goals])
 
@@ -166,8 +170,8 @@ export default function GoalsPage() {
       return
     }
     const category =
-      categories.find((cat) => ['metas', 'poupança', 'poupanca', 'investimentos'].includes(cat.name.toLowerCase())) ??
-      categories[0]
+      categories.find((cat) => !cat.archived && ['metas', 'poupança', 'poupanca', 'investimentos'].includes(cat.name.toLowerCase())) ??
+      categories.find((cat) => !cat.archived)
     if (!category) {
       setFundError('Crie uma categoria antes de guardar dinheiro numa meta.')
       return
@@ -216,12 +220,22 @@ export default function GoalsPage() {
     if (!deleteId) return
     try {
       await goalService.delete(deleteId)
-      flash('Meta excluída.')
+      flash('Pronto. Se tinha lançamentos ou valor guardado, ela foi arquivada; se nunca foi usada, foi excluída.')
       await load()
     } catch (err: any) {
-      setError(err.response?.data?.message || err.response?.data?.error || 'Não foi possível excluir a meta.')
+      setError(err.response?.data?.message || err.response?.data?.error || 'Não foi possível excluir ou arquivar a meta.')
     } finally {
       setDeleteId(null)
+    }
+  }
+
+  async function handleRestore(id: string) {
+    try {
+      await goalService.restore(id)
+      flash('Meta restaurada.')
+      await load()
+    } catch (err: any) {
+      setError(err.response?.data?.message || err.response?.data?.error || 'Não foi possível restaurar a meta.')
     }
   }
 
@@ -276,8 +290,9 @@ export default function GoalsPage() {
         ) : goals.length === 0 ? (
           <p className="empty-state">Nenhuma meta ainda. Crie a primeira — reserva de emergência é um bom começo.</p>
         ) : (
+          <>
           <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {goals.map((goal) => {
+            {activeGoals.map((goal) => {
               const percent = goal.targetAmount > 0 ? Math.min(100, Math.round((goal.currentAmount / goal.targetAmount) * 100)) : 0
               const remaining = Math.max(0, goal.targetAmount - goal.currentAmount)
               const months = monthsUntil(goal.targetDate)
@@ -351,6 +366,37 @@ export default function GoalsPage() {
               )
             })}
           </section>
+
+          {archivedGoals.length > 0 && (
+            <section className="mt-10">
+              <h2 className="text-base font-semibold text-slate-950 dark:text-white">Metas arquivadas</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Os aportes continuam ligados a elas e no histórico, mas elas saem dos totais e não recebem aporte novo.
+              </p>
+              <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {archivedGoals.map((goal) => (
+                  <article key={goal.id} className="card p-6 opacity-75">
+                    <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold text-slate-950 dark:text-white">
+                      {goal.title}
+                      <span className="badge badge-neutral">Arquivada</span>
+                    </h3>
+                    <p className="mt-1 text-sm text-slate-500">
+                      {formatCurrency(goal.currentAmount)} de {formatCurrency(goal.targetAmount)} · até {formatDate(goal.targetDate)}
+                    </p>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button type="button" onClick={() => setDetailGoal(goal)} className="btn-secondary px-3.5 py-2 text-sm">
+                        Histórico
+                      </button>
+                      <button type="button" onClick={() => handleRestore(goal.id)} className="btn-secondary px-3.5 py-2 text-sm">
+                        Restaurar
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+          </>
         )}
       </div>
 
@@ -481,9 +527,9 @@ export default function GoalsPage() {
 
       <ConfirmModal
         isOpen={deleteId !== null}
-        title="Excluir meta"
-        message="A meta sai da sua lista. Lançamentos ligados a ela continuam no histórico. Não dá pra desfazer."
-        confirmText="Excluir"
+        title="Excluir ou arquivar meta"
+        message="Se houver lançamentos ou valor guardado, a meta será arquivada: os aportes continuam ligados a ela, ela sai dos totais e pode ser restaurada. Se nunca foi usada, será excluída de vez."
+        confirmText="Confirmar"
         cancelText="Cancelar"
         onConfirm={handleDelete}
         onClose={() => setDeleteId(null)}

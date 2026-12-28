@@ -40,6 +40,8 @@ export default function CardsPage() {
   const [actingInvoice, setActingInvoice] = useState<string | null>(null)
 
   const selected = cards.find((card) => card.id === selectedId) ?? null
+  const activeCards = cards.filter((card) => !card.archived)
+  const archivedCards = cards.filter((card) => card.archived)
 
   const loadInvoices = useCallback(async (cardId: string) => {
     setInvoicesLoading(true)
@@ -56,9 +58,9 @@ export default function CardsPage() {
     setLoading(true)
     setError('')
     try {
-      const data = await cardService.findAll()
+      const data = await cardService.findAll(true)
       setCards(data)
-      const nextId = keepSelected && data.some((card) => card.id === keepSelected) ? keepSelected : data[0]?.id ?? null
+      const nextId = keepSelected && data.some((card) => card.id === keepSelected) ? keepSelected : data.find((card) => !card.archived)?.id ?? data[0]?.id ?? null
       setSelectedId(nextId)
       if (nextId) await loadInvoices(nextId)
       else setInvoices([])
@@ -136,13 +138,24 @@ export default function CardsPage() {
     if (!deleteId) return
     try {
       await cardService.delete(deleteId)
-      setSuccess('Cartão excluído.')
+      setSuccess('Pronto. Se tinha histórico, ele foi arquivado; se nunca foi usado, foi excluído.')
       await load(selectedId === deleteId ? null : selectedId)
       setTimeout(() => setSuccess(''), 4000)
     } catch (err: any) {
-      setError(err.response?.data?.message || err.response?.data?.error || 'Não foi possível excluir o cartão.')
+      setError(err.response?.data?.message || err.response?.data?.error || 'Não foi possível excluir ou arquivar o cartão.')
     } finally {
       setDeleteId(null)
+    }
+  }
+
+  async function handleRestore(id: string) {
+    try {
+      await cardService.restore(id)
+      setSuccess('Cartão restaurado.')
+      await load(id)
+      setTimeout(() => setSuccess(''), 4000)
+    } catch (err: any) {
+      setError(err.response?.data?.message || err.response?.data?.error || 'Não foi possível restaurar o cartão.')
     }
   }
 
@@ -215,7 +228,7 @@ export default function CardsPage() {
         ) : (
           <>
             <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {cards.map((card) => {
+              {activeCards.map((card) => {
                 const percent = card.limit > 0 ? Math.min(100, Math.round((card.used / card.limit) * 100)) : 0
                 const available = Math.max(0, card.limit - card.used)
                 const isSelected = card.id === selectedId
@@ -258,10 +271,41 @@ export default function CardsPage() {
               })}
             </section>
 
+            {archivedCards.length > 0 && (
+              <section className="mt-10">
+                <h2 className="text-base font-semibold text-slate-950 dark:text-white">Cartões arquivados</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Continuam nos lançamentos antigos e nos filtros, mas não aparecem em lançamento novo. As faturas antigas seguem consultáveis.
+                </p>
+                <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {archivedCards.map((card) => (
+                    <article key={card.id} className="card p-5 opacity-75">
+                      <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold text-slate-950 dark:text-white">
+                        {card.name}
+                        <span className="badge badge-neutral">Arquivado</span>
+                      </h3>
+                      <p className="mt-1 text-sm text-slate-500">Vence dia {card.dueDay} · histórico preservado</p>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <button type="button" onClick={() => selectCard(card.id)} className="btn-secondary">
+                          Ver faturas
+                        </button>
+                        <button type="button" onClick={() => handleRestore(card.id)} className="btn-secondary">
+                          Restaurar
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
+
             {selected && (
               <section className="card mt-6 overflow-hidden">
                 <div className="border-b border-slate-100 p-6 dark:border-slate-800">
-                  <h2 className="text-base font-semibold text-slate-950 dark:text-white">Faturas · {selected.name}</h2>
+                  <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold text-slate-950 dark:text-white">
+                    Faturas · {selected.name}
+                    {selected.archived && <span className="badge badge-neutral">Arquivado</span>}
+                  </h2>
                   <p className="mt-1 text-sm text-slate-500">Feche a fatura do mês e registre o pagamento quando fizer.</p>
                 </div>
                 {invoicesLoading ? (
@@ -414,9 +458,9 @@ export default function CardsPage() {
 
       <ConfirmModal
         isOpen={deleteId !== null}
-        title="Excluir cartão"
-        message="O cartão sai da sua lista. Lançamentos ligados a ele podem impedir a exclusão. Não dá pra desfazer."
-        confirmText="Excluir"
+        title="Excluir ou arquivar cartão"
+        message="Se houver fatura aberta com valor ou fechada sem pagar, ele não sai da lista até resolver. Com histórico resolvido, o cartão é arquivado e as faturas antigas continuam consultáveis. Se nunca foi usado, é excluído de vez."
+        confirmText="Confirmar"
         cancelText="Cancelar"
         onConfirm={handleDelete}
         onClose={() => setDeleteId(null)}

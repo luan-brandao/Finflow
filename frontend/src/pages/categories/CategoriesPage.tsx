@@ -29,7 +29,7 @@ export default function CategoriesPage() {
     setLoading(true)
     setError('')
     try {
-      const [cats, txs] = await Promise.all([categoryService.findAll(), transactionService.findAll(0, 200)])
+      const [cats, txs] = await Promise.all([categoryService.findAll(true), transactionService.findAll(0, 200)])
       setCategories(cats)
       const now = new Date()
       const spend: Record<string, number> = {}
@@ -52,7 +52,12 @@ export default function CategoriesPage() {
   }, [load])
 
   const filtered = useMemo(
-    () => categories.filter((cat) => cat.name.toLowerCase().includes(search.toLowerCase())),
+    () => categories.filter((cat) => !cat.archived && cat.name.toLowerCase().includes(search.toLowerCase())),
+    [categories, search],
+  )
+
+  const archived = useMemo(
+    () => categories.filter((cat) => cat.archived && cat.name.toLowerCase().includes(search.toLowerCase())),
     [categories, search],
   )
 
@@ -100,13 +105,24 @@ export default function CategoriesPage() {
     if (!deleteId) return
     try {
       await categoryService.delete(deleteId)
-      setSuccess('Categoria excluída.')
+      setSuccess('Pronto. Se tinha lançamentos, ela foi arquivada; se nunca foi usada, foi excluída.')
       await load()
       setTimeout(() => setSuccess(''), 4000)
     } catch (err: any) {
       setError(err.response?.data?.message || err.response?.data?.error || 'Não foi possível excluir a categoria.')
     } finally {
       setDeleteId(null)
+    }
+  }
+
+  async function handleRestore(id: string) {
+    try {
+      await categoryService.restore(id)
+      setSuccess('Categoria restaurada.')
+      await load()
+      setTimeout(() => setSuccess(''), 4000)
+    } catch (err: any) {
+      setError(err.response?.data?.message || err.response?.data?.error || 'Não foi possível restaurar a categoria.')
     }
   }
 
@@ -154,11 +170,12 @@ export default function CategoriesPage() {
           <div className="flex items-center justify-center py-20 text-slate-400">
             <Loader2 className="h-6 w-6 animate-spin" />
           </div>
-        ) : filtered.length === 0 ? (
+        ) : filtered.length === 0 && archived.length === 0 ? (
           <p className="empty-state mt-6">
             {categories.length === 0 ? 'Nenhuma categoria ainda. Crie a primeira no botão acima.' : 'Nenhuma categoria bate com essa busca.'}
           </p>
         ) : (
+          <>
           <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((category) => (
               <article key={category.id} className="card card-hover p-5">
@@ -187,6 +204,30 @@ export default function CategoriesPage() {
               </article>
             ))}
           </section>
+
+          {archived.length > 0 && (
+            <section className="mt-10">
+              <h2 className="text-base font-semibold text-slate-950 dark:text-white">Categorias arquivadas</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Continuam nos lançamentos antigos e nos filtros, mas não aparecem em lançamento novo.
+              </p>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {archived.map((category) => (
+                  <article key={category.id} className="card p-5 opacity-75">
+                    <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold text-slate-950 dark:text-white">
+                      {category.name}
+                      <span className="badge badge-neutral">Arquivada</span>
+                    </h3>
+                    <p className="mt-1 text-sm text-slate-500">Histórico preservado</p>
+                    <button type="button" onClick={() => handleRestore(category.id)} className="btn-secondary mt-4">
+                      Restaurar
+                    </button>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+          </>
         )}
       </div>
 
@@ -213,6 +254,24 @@ export default function CategoriesPage() {
                   autoFocus
                 />
               </div>
+              {!editingId && categories.some((cat) => cat.archived) && (
+                <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                  <p className="text-sm font-medium text-slate-950 dark:text-white">Categorias arquivadas</p>
+                  <p className="mt-1 text-sm text-slate-500">Restaure uma em vez de criar outra com o mesmo nome.</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {categories.filter((cat) => cat.archived).map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        className="btn-secondary"
+                        onClick={async () => { await handleRestore(cat.id); setFormOpen(false) }}
+                      >
+                        {cat.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {formError && (
                 <div className="flex gap-2.5 rounded-xl border border-negative-100 bg-negative-50 p-3.5 text-sm text-negative-700" role="alert">
                   <AlertCircle className="h-5 w-5 shrink-0" />
@@ -233,9 +292,9 @@ export default function CategoriesPage() {
 
       <ConfirmModal
         isOpen={deleteId !== null}
-        title="Excluir categoria"
-        message="Se houver lançamentos usando essa categoria, a exclusão pode ser recusada. Não dá pra desfazer."
-        confirmText="Excluir"
+        title="Excluir ou arquivar categoria"
+        message="Se houver lançamentos usando essa categoria, ela será arquivada: some das opções novas, mas continua nos lançamentos antigos e pode ser restaurada. Se nunca foi usada, será excluída de vez."
+        confirmText="Confirmar"
         cancelText="Cancelar"
         onConfirm={handleDelete}
         onClose={() => setDeleteId(null)}

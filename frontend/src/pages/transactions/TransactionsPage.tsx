@@ -65,9 +65,9 @@ export default function TransactionsPage() {
     try {
       const [txs, cats, cardsData, goalsData] = await Promise.all([
         transactionService.findAll(0, 200),
-        categoryService.findAll(),
-        cardService.findAll(),
-        goalService.findAll(),
+        categoryService.findAll(true),
+        cardService.findAll(true),
+        goalService.findAll(true),
       ])
       setTransactions(txs.content)
       setCategories(cats)
@@ -214,6 +214,21 @@ export default function TransactionsPage() {
     setTimeout(() => setSuccess(''), 4000)
   }
 
+  const deleteTx = transactions.find((tx) => tx.id === deleteId) ?? null
+  const deleteMessage = (() => {
+    if (!deleteTx) return 'Esse lançamento sai do seu histórico e dos totais. Não dá pra desfazer.'
+    let message = `Excluir "${deleteTx.description}" (${formatCurrency(deleteTx.amount)})? Sai do histórico e dos totais e não dá pra desfazer.`
+    if (deleteTx.goalId) {
+      message += deleteTx.type === 'INCOME'
+        ? ` Como é um aporte, a meta diminui ${formatCurrency(deleteTx.amount)}.`
+        : ` Como é uma retirada, a meta aumenta ${formatCurrency(deleteTx.amount)}.`
+    }
+    if (deleteTx.cardId) {
+      message += ` A fatura aberta do cartão diminui ${formatCurrency(deleteTx.amount)} e o limite usado cai junto. Se a fatura desse mês já estiver fechada ou paga, a exclusão é recusada.`
+    }
+    return message
+  })()
+
   function exportCsv() {
     const header = 'Data;Descrição;Tipo;Categoria;Cartão;Meta;Valor'
     const rows = filtered.map((tx) =>
@@ -291,13 +306,13 @@ export default function TransactionsPage() {
             <select className="input" value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)} aria-label="Filtrar por categoria">
               <option value="ALL">Todas as categorias</option>
               {categories.map((category) => (
-                <option key={category.id} value={category.id}>{category.name}</option>
+                <option key={category.id} value={category.id}>{category.name}{category.archived ? " (arquivada)" : ""}</option>
               ))}
             </select>
             <select className="input" value={filterCard} onChange={(e) => setFilterCard(e.target.value)} aria-label="Filtrar por cartão">
               <option value="ALL">Todos os cartões</option>
               {cards.map((card) => (
-                <option key={card.id} value={card.id}>{card.name}</option>
+                <option key={card.id} value={card.id}>{card.name}{card.archived ? " (arquivado)" : ""}</option>
               ))}
             </select>
           </div>
@@ -305,7 +320,7 @@ export default function TransactionsPage() {
             <select className="input w-auto" value={filterGoal} onChange={(e) => setFilterGoal(e.target.value)} aria-label="Filtrar por meta">
               <option value="ALL">Todas as metas</option>
               {goals.map((goal) => (
-                <option key={goal.id} value={goal.id}>{goal.title}</option>
+                <option key={goal.id} value={goal.id}>{goal.title}{goal.archived ? " (arquivada)" : ""}</option>
               ))}
             </select>
             {hasFilters && (
@@ -455,7 +470,7 @@ export default function TransactionsPage() {
               <div>
                 <label className="label" htmlFor="tx-category">Categoria</label>
                 <select id="tx-category" className="input" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                  {categories.map((category) => (
+                  {categories.filter((category) => !category.archived || category.id === categoryId).map((category) => (
                     <option key={category.id} value={category.id}>{category.name}</option>
                   ))}
                 </select>
@@ -465,7 +480,7 @@ export default function TransactionsPage() {
                   <label className="label" htmlFor="tx-card">Cartão (opcional)</label>
                   <select id="tx-card" className="input" value={cardId} onChange={(e) => setCardId(e.target.value)}>
                     <option value="">Sem cartão</option>
-                    {cards.map((card) => (
+                    {cards.filter((card) => !card.archived || card.id === cardId).map((card) => (
                       <option key={card.id} value={card.id}>{card.name}</option>
                     ))}
                   </select>
@@ -475,7 +490,7 @@ export default function TransactionsPage() {
                 <label className="label" htmlFor="tx-goal">Meta (opcional)</label>
                 <select id="tx-goal" className="input" value={goalId} onChange={(e) => setGoalId(e.target.value)}>
                   <option value="">Sem meta</option>
-                  {goals.map((goal) => (
+                  {goals.filter((goal) => !goal.archived || goal.id === goalId).map((goal) => (
                     <option key={goal.id} value={goal.id}>{goal.title}</option>
                   ))}
                 </select>
@@ -501,7 +516,7 @@ export default function TransactionsPage() {
       <ConfirmModal
         isOpen={deleteId !== null}
         title="Excluir lançamento"
-        message="Esse lançamento sai do seu histórico e dos totais. Não dá pra desfazer."
+        message={deleteMessage}
         confirmText="Excluir"
         cancelText="Cancelar"
         onConfirm={handleDelete}

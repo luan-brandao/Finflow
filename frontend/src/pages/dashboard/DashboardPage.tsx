@@ -73,7 +73,7 @@ export default function DashboardPage() {
   const [cards, setCards] = useState<Card[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [goals, setGoals] = useState<Goal[]>([])
-  const savedInGoals = goals.reduce((sum, goal) => sum + goal.currentAmount, 0)
+  const savedInGoals = goals.filter((goal) => !goal.archived).reduce((sum, goal) => sum + goal.currentAmount, 0)
 
   const range = useMemo(() => {
     if (preset === 'custom') {
@@ -106,9 +106,9 @@ export default function DashboardPage() {
   }, [load])
 
   useEffect(() => {
-    cardService.findAll().then(setCards).catch(console.error)
-    categoryService.findAll().then(setCategories).catch(console.error)
-    goalService.findAll().then(setGoals).catch(console.error)
+    cardService.findAll(true).then(setCards).catch(console.error)
+    categoryService.findAll(true).then(setCategories).catch(console.error)
+    goalService.findAll(true).then(setGoals).catch(console.error)
   }, [])
 
   const activeChips: { label: string; clear: () => void }[] = []
@@ -221,7 +221,7 @@ export default function DashboardPage() {
                 <select id="filter-card" className="input" value={cardId} onChange={(e) => setCardId(e.target.value)}>
                   <option value="">Todos os cartões</option>
                   {cards.map((card) => (
-                    <option key={card.id} value={card.id}>{card.name}</option>
+                    <option key={card.id} value={card.id}>{card.name}{card.archived ? " (arquivado)" : ""}</option>
                   ))}
                 </select>
               </div>
@@ -230,7 +230,7 @@ export default function DashboardPage() {
                 <select id="filter-category" className="input" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
                   <option value="">Todas as categorias</option>
                   {categories.map((category) => (
-                    <option key={category.id} value={category.id}>{category.name}</option>
+                    <option key={category.id} value={category.id}>{category.name}{category.archived ? " (arquivada)" : ""}</option>
                   ))}
                 </select>
               </div>
@@ -239,7 +239,7 @@ export default function DashboardPage() {
                 <select id="filter-goal" className="input" value={goalId} onChange={(e) => setGoalId(e.target.value)}>
                   <option value="">Todas as metas</option>
                   {goals.map((goal) => (
-                    <option key={goal.id} value={goal.id}>{goal.title}</option>
+                    <option key={goal.id} value={goal.id}>{goal.title}{goal.archived ? " (arquivada)" : ""}</option>
                   ))}
                 </select>
               </div>

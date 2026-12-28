@@ -2,8 +2,8 @@ import { api } from './api'
 import type { Category } from '../types'
 
 export const categoryService = {
-  async findAll(): Promise<Category[]> {
-    const response = await api.get<Category[]>('/api/categories')
+  async findAll(includeArchived = false): Promise<Category[]> {
+    const response = await api.get<Category[]>('/api/categories', { params: { includeArchived } })
     return response.data
   },
 
@@ -24,6 +24,11 @@ export const categoryService = {
 
   async delete(id: string): Promise<void> {
     await api.delete(`/api/categories/${id}`)
+  },
+
+  async restore(id: string) {
+    const response = await api.post(`/api/categories/${id}/restore`)
+    return response.data
   }
 }
 

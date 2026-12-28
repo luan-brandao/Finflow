@@ -31,6 +31,7 @@ export interface Category {
   name: string;
   userId?: string;
   isDefault?: boolean;
+  archived?: boolean;
 }
 
 export interface CategorySummary {
@@ -115,6 +116,7 @@ export interface Goal {
   targetDate: string;
   status?: string;
   createdAt?: string;
+  archived?: boolean;
 }
 
 export interface GoalRequest {
@@ -136,6 +138,7 @@ export interface Card {
   available?: number;
   createdAt?: string;
   updatedAt?: string;
+  archived?: boolean;
 }
 
 export interface MonthlyIncome {
