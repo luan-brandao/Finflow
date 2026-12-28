@@ -178,26 +178,21 @@ class GoalServiceTest {
     }
 
     @Test
-    void shouldDeleteGoalAndEstornoSuccessfully() {
+    void shouldArchiveGoalWithHistoryInsteadOfDeleting() {
         UUID goalId = UUID.randomUUID();
         Goal goal = new Goal();
         goal.setId(goalId);
         goal.setUserId(userId);
         goal.setTitle("Meta Carro");
-        goal.setCurrentAmount(new BigDecimal("5000.00")); // has 5000.00 saved
+        goal.setCurrentAmount(new BigDecimal("5000.00"));
 
         when(goalRepository.findById(goalId)).thenReturn(Optional.of(goal));
-        when(transactionRepository.findByGoalId(goalId)).thenReturn(new ArrayList<>()); // no transactions associated
-        when(categoryRepository.findByUserIdIsNullOrUserId(userId)).thenReturn(new ArrayList<>()); // standard category search
+        when(transactionRepository.existsByGoalId(goalId)).thenReturn(true);
 
         goalService.delete(goalId);
 
-        // verify that an estorno transaction was created with the correct amount
-        verify(transactionRepository).save(argThat(tx -> 
-            tx.getUserId().equals(userId) &&
-            tx.getAmount().equals(new BigDecimal("5000.00")) &&
-            tx.getDescription().contains("Estorno de saldo - Meta: Meta Carro")
-        ));
-        verify(goalRepository).delete(goal);
+        verify(goalRepository).save(argThat(saved -> saved.getArchivedAt() != null));
+        verify(goalRepository, never()).delete(goal);
+        verify(transactionRepository, never()).save(any());
     }
 }
