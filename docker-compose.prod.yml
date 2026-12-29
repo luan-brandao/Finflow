@@ -6,6 +6,7 @@ x-logging: &default-logging
 
 x-jvm-env: &jvm-env
   JAVA_TOOL_OPTIONS: "-XX:InitialRAMPercentage=30 -XX:MaxRAMPercentage=65"
+  SPRING_PROFILES_ACTIVE: prod
 
 services:
   postgres:
