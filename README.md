@@ -29,6 +29,40 @@ A conta demo é semeada na subida quando `DEMO_SEED_ENABLED=true` (padrão no Co
 
 Para desenvolver o frontend com hot reload, rode `cd frontend && npm install && npm run dev` (Node 22+) em vez do serviço `frontend` do Compose.
 
+## Produção
+
+O modo produção usa um arquivo de override por cima do Compose principal:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+
+Nesse modo:
+
+- Só frontend (`127.0.0.1:3000`) e API gateway (`127.0.0.1:8081`) escutam na máquina. Bancos, RabbitMQ, Eureka e os serviços internos não publicam porta; quem expõe para a internet é um proxy reverso com HTTPS na frente dos dois.
+- Os serviços Java rodam com o perfil `prod`: logs dos frameworks em `WARN`, Swagger desligado, Actuator expondo apenas `health` sem detalhes e respostas de erro sem mensagem interna.
+- Cada container tem limite de memória e rotação de log (3 arquivos de 10 MB).
+
+Variáveis obrigatórias no `.env` do servidor (veja `.env.example`): `JWT_SECRET`, `POSTGRES_PASSWORD`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD`, `CORS_ALLOWED_ORIGINS` com o domínio público do frontend e `VITE_API_URL` com a URL pública do gateway. `VITE_API_URL` é embutida no build do frontend: trocar o domínio exige rebuild.
+
+A conta demo (`demo@finflow.dev`) nasce ligada via `DEMO_SEED_ENABLED` e o cadastro público fica aberto, com rate limit no login e no cadastro. Não há conta admin semeada: para criar a sua, cadastre-se normalmente e promova o usuário a `ADMIN` pelo acesso interno ao banco do servidor, sem publicar a porta do PostgreSQL.
+
+### Backup e restauração
+
+```bash
+./scripts/backup.sh
+./scripts/restore.sh <timestamp>
+```
+
+O backup despeja os três bancos (`finflow_users`, `finflow_finance`, `finflow_notifications`) em `backups/` com data e hora, e apaga arquivos com mais de 14 dias. A restauração pede confirmação e sobrescreve os dados atuais dos três bancos. Exemplo de agendamento diário no cron do servidor:
+
+```cron
+0 3 * * * cd /opt/finflow && ./scripts/backup.sh >> backups/backup.log 2>&1
+```
+
+Para atualizar: `git pull` e o mesmo comando de subida com `--build`. Os volumes dos bancos são preservados.
+
+
 ## Arquitetura
 
 ```mermaid
@@ -70,7 +104,7 @@ Cada serviço de negócio expõe sua documentação OpenAPI com Swagger UI. Com 
 
 Para chamar endpoints protegidos pela interface, faça login, copie o token e use o botão **Authorize** com o esquema bearer.
 
-Todos os serviços também expõem `GET /actuator/health` (apenas `health` e `info`, sem detalhes internos), que é o endpoint consultado por monitoramento e orquestradores para saber se o serviço está de pé.
+Todos os serviços também expõem `GET /actuator/health` (apenas `health` em produção, sem detalhes internos), que é o endpoint consultado por monitoramento e orquestradores para saber se o serviço está de pé.
 
 ## Decisões de arquitetura
 
@@ -125,12 +159,13 @@ Finflow/
 ├── notification-service/   # Notificações orientadas a eventos
 ├── frontend/               # React + TypeScript (Dockerfile + Nginx)
 ├── docker-compose.yml      # Sobe o sistema inteiro
+├── docker-compose.prod.yml # Override de produção: portas internas fechadas e limites
+├── scripts/                # Backup e restauração dos bancos
 └── .env.example            # Modelo das variáveis de ambiente
 ```
 
 ## Próximos passos
 
-- Redesenho visual do frontend e testes automatizados da interface
 - Deploy público com conta demo
 - Login com Google (OAuth 2.0), recuperação de senha e verificação por e-mail
 - Propagar a revogação de tokens para Finance e Notification
