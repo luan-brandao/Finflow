@@ -1,0 +1,66 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-jvm-env: &jvm-env
+  JAVA_TOOL_OPTIONS: "-XX:InitialRAMPercentage=30 -XX:MaxRAMPercentage=65"
+
+services:
+  postgres:
+    ports: !reset []
+    mem_limit: 512m
+    logging: *default-logging
+
+  postgres-finance:
+    ports: !reset []
+    mem_limit: 512m
+    logging: *default-logging
+
+  rabbitmq:
+    ports: !reset []
+    mem_limit: 512m
+    logging: *default-logging
+
+  eureka-server:
+    ports: !reset []
+    mem_limit: 384m
+    logging: *default-logging
+    environment:
+      <<: *jvm-env
+
+  user-service:
+    ports: !reset []
+    mem_limit: 640m
+    logging: *default-logging
+    environment:
+      <<: *jvm-env
+
+  finance-service:
+    ports: !reset []
+    mem_limit: 640m
+    logging: *default-logging
+    environment:
+      <<: *jvm-env
+
+  notification-service:
+    ports: !reset []
+    mem_limit: 640m
+    logging: *default-logging
+    environment:
+      <<: *jvm-env
+
+  api-gateway:
+    ports: !override
+      - "127.0.0.1:8081:8081"
+    mem_limit: 512m
+    logging: *default-logging
+    environment:
+      <<: *jvm-env
+
+  frontend:
+    ports: !override
+      - "127.0.0.1:3000:80"
+    mem_limit: 128m
+    logging: *default-logging
