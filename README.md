@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/luan-brandao/Finflow/actions/workflows/ci.yml/badge.svg)](https://github.com/luan-brandao/Finflow/actions/workflows/ci.yml)
 
+**[▶ Acessar a demo ao vivo](https://finflow-app.tail1b14da.ts.net)** — entre com `demo@finflow.dev` / `demo1234` ou crie sua conta.
+
 Sistema de controle financeiro pessoal construído em microsserviços Java 21/Spring Boot com frontend React + TypeScript. Permite registrar receitas e despesas, organizar categorias e orçamentos, acompanhar cartões de crédito e faturas, definir metas de poupança e receber notificações geradas a partir de eventos financeiros.
 
 Este é um projeto de portfólio: o domínio é simples de propósito, para a complexidade ficar onde interessa — arquitetura distribuída, segurança, mensageria, testes e entrega contínua. As decisões e os trade-offs estão explicados em [Decisões de arquitetura](#decisões-de-arquitetura).
@@ -39,13 +41,24 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 
 Nesse modo:
 
-- Só frontend (`127.0.0.1:3000`) e API gateway (`127.0.0.1:8081`) escutam na máquina. Bancos, RabbitMQ, Eureka e os serviços internos não publicam porta; quem expõe para a internet é um proxy reverso com HTTPS na frente dos dois.
+- Só frontend (`127.0.0.1:3000`) e API gateway (`127.0.0.1:8081`) escutam na máquina. Bancos, RabbitMQ, Eureka e os serviços internos não publicam porta; quem expõe para a internet é um proxy reverso com HTTPS na frente do frontend, que repassa `/api` para o gateway na rede interna.
 - Os serviços Java rodam com o perfil `prod`: logs dos frameworks em `WARN`, Swagger desligado, Actuator expondo apenas `health` sem detalhes e respostas de erro sem mensagem interna.
 - Cada container tem limite de memória e rotação de log (3 arquivos de 10 MB).
 
-Variáveis obrigatórias no `.env` do servidor (veja `.env.example`): `JWT_SECRET`, `POSTGRES_PASSWORD`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD`, `CORS_ALLOWED_ORIGINS` com o domínio público do frontend e `VITE_API_URL` com a URL pública do gateway. `VITE_API_URL` é embutida no build do frontend: trocar o domínio exige rebuild.
+Variáveis obrigatórias no `.env` do servidor (veja `.env.example`): `JWT_SECRET`, `POSTGRES_PASSWORD`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` e `CORS_ALLOWED_ORIGINS` com o domínio público do site. `VITE_API_URL` fica vazia: o frontend chama a API na mesma origem e o Nginx repassa para o gateway, sem CORS entre domínios. Só defina `VITE_API_URL` se a API morar em outro endereço; o valor é embutido no build, então trocar exige rebuild.
 
 A conta demo (`demo@finflow.dev`) nasce ligada via `DEMO_SEED_ENABLED` e o cadastro público fica aberto, com rate limit no login e no cadastro. Não há conta admin semeada: para criar a sua, cadastre-se normalmente e promova o usuário a `ADMIN` pelo acesso interno ao banco do servidor, sem publicar a porta do PostgreSQL.
+
+### Self-host com Tailscale Funnel
+
+A demo pública roda na máquina do autor, sem custo de hospedagem: o Compose de produção sobe localmente e o [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) expõe o frontend com HTTPS em um endereço `*.ts.net`, sem abrir porta no roteador e sem mostrar o IP de casa. O rate limit de login e cadastro usa o IP real do visitante via `X-Forwarded-For`, aceito apenas quando a chamada vem da rede interna.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+sudo tailscale funnel --bg 3000
+```
+
+Com `CORS_ALLOWED_ORIGINS` apontando para o endereço público e os containers com `restart: unless-stopped`, o site volta sozinho depois de reiniciar a máquina.
 
 ### Backup e restauração
 
@@ -61,7 +74,6 @@ O backup despeja os três bancos (`finflow_users`, `finflow_finance`, `finflow_n
 ```
 
 Para atualizar: `git pull` e o mesmo comando de subida com `--build`. Os volumes dos bancos são preservados.
-
 
 ## Arquitetura
 
@@ -166,7 +178,6 @@ Finflow/
 
 ## Próximos passos
 
-- Deploy público com conta demo
 - Login com Google (OAuth 2.0), recuperação de senha e verificação por e-mail
 - Propagar a revogação de tokens para Finance e Notification
 
